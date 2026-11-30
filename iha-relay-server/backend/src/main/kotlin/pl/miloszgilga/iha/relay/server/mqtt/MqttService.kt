@@ -25,6 +25,7 @@ private val log = KotlinLogging.logger {}
 
 internal class MqttService(
   private val objectMapper: ObjectMapper = jacksonObjectMapper(),
+  private val authenticator: MqttAuthenticator = MqttDeviceAuthenticator(),
   private val port: Int,
   private val brokerClientId: String,
   connectionCallback: MqttConnectionCallback,
@@ -34,7 +35,6 @@ internal class MqttService(
   private val mqttBroker = Server()
   private val executorService: ExecutorService = Executors.newVirtualThreadPerTaskExecutor()
   private val brokerConfig: IConfig = createConfig(port)
-  private val authenticator = MqttDeviceAuthenticator()
   private val eventInterceptor = MqttPublishHandler(
     handlers = messageHandlers,
     executorService = executorService,
