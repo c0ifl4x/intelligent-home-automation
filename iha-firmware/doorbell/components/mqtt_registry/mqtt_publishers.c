@@ -36,7 +36,8 @@ void mqtt_publish_env_status(float temperature)
     if (success) ESP_LOGD(TAG, "telemetry event published successfully");
     else ESP_LOGW(TAG, "failed to publish telemetry event");
     free(json_str);
-  } else ESP_LOGE(TAG, "failed to serialize json");
+  }
+  else ESP_LOGE(TAG, "failed to serialize json");
   cJSON_Delete(payload_args);
 }
 
@@ -56,7 +57,8 @@ void mqtt_publish_on_doorbell_mode_set(bool is_silent)
     if (success) ESP_LOGD(TAG, "doorbell mode set event published successfully");
     else ESP_LOGW(TAG, "failed to publish doorbell mode set event");
     free(json_str);
-  } else ESP_LOGE(TAG, "failed to serialize json");
+  }
+  else ESP_LOGE(TAG, "failed to serialize json");
   cJSON_Delete(payload_args);
 }
 
