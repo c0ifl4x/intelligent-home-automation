@@ -1,7 +1,11 @@
 [versions]
+argon = "2.12"
+duckdb = "2.0.1.0"
 espIdf = "3.2.0"
 flyway = "13.13.0"
+flywayDuckdb = "10.26.3"
 hikaricp = "7.1.0"
+hostPlatform = "1.0.0"
 javalin = "7.3.0"
 jackson = "3.3.0"
 jdbi = "3.55.0"
@@ -20,7 +24,10 @@ sqlite = "3.54.1.0"
 webEmbed = "1.0.1"
 
 [libraries]
+argon = { module = "de.mkammerer:argon2-jvm", version.ref = "argon" }
+duckdb = { module = "org.duckdb:duckdb_jdbc", version.ref = "duckdb" }
 flyway-core = { module = "org.flywaydb:flyway-core", version.ref = "flyway" }
+flyway-duckdb = { module = "org.flywaydb:flyway-database-duckdb", version.ref = "flywayDuckdb" }
 hikaricp = { module = "com.zaxxer:HikariCP", version.ref = "hikaricp" }
 javalin = { module = "io.javalin:javalin", version.ref = "javalin" }
 jackson-kotlin = { module = "tools.jackson.module:jackson-module-kotlin", version.ref = "jackson" }
@@ -44,6 +51,7 @@ sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite" }
 esp-idf = { id = "pl.miloszgilga.gradle.esp-idf", version.ref = "espIdf" }
 esp-idf-components = { id = "pl.miloszgilga.gradle.esp-idf-components", version.ref = "espIdf" }
 frontend-builder = { id = "pl.miloszgilga.gradle.frontend-builder", version.ref = "webEmbed" }
+host-platform = { id = "pl.miloszgilga.gradle.host-platform", version.ref = "hostPlatform" }
 jib = { id = "com.google.cloud.tools.jib", version.ref = "jib" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 web-embed = { id = "pl.miloszgilga.gradle.web-embed", version.ref = "webEmbed" }

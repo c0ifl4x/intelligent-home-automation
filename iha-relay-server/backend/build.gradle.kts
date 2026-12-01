@@ -1,10 +1,12 @@
 import org.gradle.api.tasks.testing.logging.TestLogEvent
+import pl.miloszgilga.hostplatform.HostPlatform
 
 plugins {
   application
   alias(libs.plugins.kotlin.jvm)
   alias(libs.plugins.jib)
   alias(libs.plugins.web.embed)
+  alias(libs.plugins.host.platform)
 }
 
 repositories {
@@ -21,6 +23,8 @@ dependencies {
   implementation(libs.javalin)
   implementation(libs.jackson.kotlin)
 
+  implementation(libs.duckdb)
+  implementation(libs.flyway.duckdb)
   implementation(libs.flyway.core)
   implementation(libs.hikaricp)
   implementation(libs.jdbi.core)
@@ -30,6 +34,7 @@ dependencies {
 
   implementation(kotlin("reflect"))
 
+  implementation(libs.argon)
   implementation(libs.jmdns)
   implementation(libs.jul.to.slf4j)
   implementation(libs.kotlin.logging)
@@ -44,6 +49,12 @@ dependencies {
   testImplementation(libs.mockk)
   testImplementation(libs.kotest.assertions)
   testImplementation(libs.mqtt.paho)
+}
+
+hostPlatform {
+  on(HostPlatform.MACOS_X86_64) {
+    runtimeOnly(variantOf(libs.duckdb) { classifier(current.classifier) })
+  }
 }
 
 application {

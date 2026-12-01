@@ -1,0 +1,11 @@
+CREATE TABLE IF NOT EXISTS _users
+(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  username TEXT NOT NULL UNIQUE,
+  password TEXT NOT NULL,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  default_password INTEGER NOT NULL DEFAULT 1,
+  do_not_check_password INTEGER NOT NULL DEFAULT 1,
+  permissions_mask BIGINT NOT NULL DEFAULT 0,
+  is_system_account INTEGER NOT NULL DEFAULT 0
+);
