@@ -9,8 +9,8 @@ internal class MqttSimpleTestHandler(private val latch: CountDownLatch) : MqttMe
 
   override val topic: MqttInboundTopic = MqttTestInboundTopic.SIMPLE_TEST_TOPIC
 
-  override fun handle(payload: ObjectNode) {
-    lastReceivedPayload = payload
+  override fun handle(ctx: MqttMessageContext) {
+    lastReceivedPayload = ctx.payload
     latch.countDown()
   }
 }
