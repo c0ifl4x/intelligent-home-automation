@@ -5,16 +5,23 @@ import pl.miloszgilga.iha.relay.server.ws.AppOpCode
 import pl.miloszgilga.iha.relay.server.ws.WsSessionRegistry
 import tools.jackson.databind.node.ObjectNode
 
+internal data class MqttMessageContext(
+  val deviceMac: String,
+  val clientId: String,
+  val topic: String,
+  val payload: ObjectNode,
+)
+
 internal interface MqttMessageHandler {
   val topic: MqttTopic
 
-  fun handle(payload: ObjectNode)
+  fun handle(ctx: MqttMessageContext)
 }
 
 internal class MqttDoorbellOnRingEventHandler(private val wsSessionRegistry: WsSessionRegistry) : MqttMessageHandler {
   override val topic: MqttInboundTopic = MqttAppInboundTopic.DOORBELL_ON_RING
 
-  override fun handle(payload: ObjectNode) {
+  override fun handle(ctx: MqttMessageContext) {
     // TODO: persist in db
     wsSessionRegistry.broadcast(AppOpCode.DOORBELL_RING);
   }
@@ -32,7 +39,7 @@ internal class MqttEnvStatusHandler(private val wsSessionRegistry: WsSessionRegi
 internal class MqttOnDoorbellClientRingHandler(private val wsSessionRegistry: WsSessionRegistry) : MqttMessageHandler {
   override val topic: MqttInboundTopic = MqttAppInboundTopic.ON_DOORBELL_RING
 
-  override fun handle(payload: ObjectNode) {
+  override fun handle(ctx: MqttMessageContext) {
     // TODO: persist in db
     wsSessionRegistry.broadcast(AppOpCode.DOORBELL_MANUALLY_RING);
   }
@@ -41,8 +48,8 @@ internal class MqttOnDoorbellClientRingHandler(private val wsSessionRegistry: Ws
 internal class MqttOnDoorbellModeSetHandler(private val wsSessionRegistry: WsSessionRegistry) : MqttMessageHandler {
   override val topic: MqttInboundTopic = MqttAppInboundTopic.ON_DOORBELL_MODE_SET
 
-  override fun handle(payload: ObjectNode) {
-    val isSilent = payload.path("is_silent").booleanValue(false)
+  override fun handle(ctx: MqttMessageContext) {
+    val isSilent = ctx.payload.path("is_silent").booleanValue(false)
     // TODO: persist in db
     wsSessionRegistry.broadcast(
       AppOpCode.DOORBELL_MODE_SET,
