@@ -23,7 +23,7 @@ internal class MqttDoorbellOnRingEventHandler(private val wsSessionRegistry: WsS
 
   override fun handle(ctx: MqttMessageContext) {
     // TODO: persist in db
-    wsSessionRegistry.broadcast(AppOpCode.DOORBELL_RING);
+    wsSessionRegistry.broadcast(AppOpCode.DOORBELL_RING)
   }
 }
 
@@ -41,7 +41,7 @@ internal class MqttOnDoorbellClientRingHandler(private val wsSessionRegistry: Ws
 
   override fun handle(ctx: MqttMessageContext) {
     // TODO: persist in db
-    wsSessionRegistry.broadcast(AppOpCode.DOORBELL_MANUALLY_RING);
+    wsSessionRegistry.broadcast(AppOpCode.DOORBELL_MANUALLY_RING)
   }
 }
 
