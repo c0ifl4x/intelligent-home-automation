@@ -22,6 +22,7 @@ dependencies {
   implementation(libs.jackson.kotlin)
 
   implementation(libs.flyway.core)
+  implementation(libs.hikaricp)
   implementation(libs.jdbi.core)
   implementation(libs.jdbi.kotlin)
   implementation(libs.jdbi.sqlobject)

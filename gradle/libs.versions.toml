@@ -1,6 +1,7 @@
 [versions]
 espIdf = "3.2.0"
 flyway = "13.13.0"
+hikaricp = "7.1.0"
 javalin = "7.3.0"
 jackson = "3.3.0"
 jdbi = "3.55.0"
@@ -20,6 +21,7 @@ webEmbed = "1.0.1"
 
 [libraries]
 flyway-core = { module = "org.flywaydb:flyway-core", version.ref = "flyway" }
+hikaricp = { module = "com.zaxxer:HikariCP", version.ref = "hikaricp" }
 javalin = { module = "io.javalin:javalin", version.ref = "javalin" }
 jackson-kotlin = { module = "tools.jackson.module:jackson-module-kotlin", version.ref = "jackson" }
 jdbi-core = { module = "org.jdbi:jdbi3-core", version.ref = "jdbi" }
