@@ -11,7 +11,8 @@ internal interface BitmaskPermission {
 
 internal enum class Permission(override val shift: Int, override val admin: Boolean = false) : BitmaskPermission {
   ADMIN(0, admin = true), // 1
-  ENV_STATUS_VIEWER(1),     // 2
+  ENV_STATUS_VIEWER(1), // 2
+  DOORBELL_CONTROL(2), // 3
   ;
 
   override val bit: Long = 1L shl shift
