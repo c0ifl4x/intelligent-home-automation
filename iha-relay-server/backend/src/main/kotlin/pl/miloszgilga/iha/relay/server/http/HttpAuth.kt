@@ -1,0 +1,68 @@
+package pl.miloszgilga.iha.relay.server.http
+
+import io.github.oshai.kotlinlogging.KotlinLogging
+import io.javalin.http.Context
+import io.javalin.http.HttpStatus
+import io.javalin.http.UnauthorizedResponse
+import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
+import pl.miloszgilga.iha.relay.server.security.Permission
+import pl.miloszgilga.iha.relay.server.security.PermissionManager
+import javax.security.auth.login.LoginException
+
+private val log = KotlinLogging.logger {}
+
+internal class HttpApiException(
+  val status: HttpStatus,
+  override val message: String = status.message,
+) : RuntimeException(message)
+
+internal class HttpSessionAuth(
+  private val authenticator: SessionAuthenticator,
+  private val permissionManager: PermissionManager<Permission>,
+  val sessionTtlSec: Int,
+) {
+  val sessionTtl: Long
+    get() = sessionTtlSec.toLong()
+
+  fun authenticate(ctx: Context): UserDetails {
+    val auth = authenticator.authenticate(
+      headerToken = ctx.header(SID_HEADER_NAME),
+      cookieToken = ctx.cookie(SID_COOKIE_NAME),
+      renewTtlSeconds = sessionTtl,
+    )
+    ctx.setSessionCookie(auth.sessionId, sessionTtlSec)
+    ctx.attribute(ATTR_SESSION_ID, auth.sessionId)
+    ctx.attribute(ATTR_AUTH_USER, auth.userDetails)
+    ctx.attribute(ATTR_USER_PERMISSIONS, auth.permissions)
+    return auth.userDetails
+  }
+
+  fun requireAuthenticated(ctx: Context): UserDetails = runCatching { authenticate(ctx) }
+    .getOrElse { ex ->
+      when (ex) {
+        is LoginException -> {
+          log.warn { "Authentication failed: ${ex.message}" }
+          throw UnauthorizedResponse(ex.message ?: "Unauthorized")
+        }
+
+        else -> throw ex
+      }
+    }
+
+  fun requirePermission(ctx: Context, permission: Permission) {
+    val userDetails = requireAuthenticated(ctx)
+    when (permissionManager.hasPermission(userDetails.permissionsMask, permission.name)) {
+      true -> log.debug {
+        "Access GRANTED, user '${userDetails.username}' has required permission: '${permission.name}'"
+      }
+
+      false -> {
+        log.warn {
+          "Access DENIED, user '${userDetails.username}' missing permission: '${permission.name}' " +
+            "(current mask: ${userDetails.permissionsMask})"
+        }
+        throw HttpApiException(HttpStatus.FORBIDDEN, "Forbidden")
+      }
+    }
+  }
+}
