@@ -12,6 +12,12 @@ internal interface OpCode {
   companion object {
     private val lookup = mutableMapOf<Int, OpCode>()
 
+    val unknown: OpCode = of(combine(0, 0))
+
+    fun of(rawCode: Int): OpCode = object : OpCode {
+      override val code: Int = rawCode
+    }
+
     fun registerAll(codes: Iterable<OpCode>) = codes.forEach { lookup[it.code] = it }
 
     // category: (0xXXXX0000), action: (0x0000XXXX)
@@ -22,6 +28,7 @@ internal interface OpCode {
 }
 
 internal enum class AppOpCode(category: Int, action: Int) : OpCode {
+  FORBIDDEN(0, 1),              // 1
   HEARTBEAT(1, 1),              // 65537
   ENV_STATUS(2, 1),             // 131073
   DOORBELL_RING(2, 2),          // 131074
