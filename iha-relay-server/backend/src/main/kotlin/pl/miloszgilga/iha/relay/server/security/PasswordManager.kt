@@ -1,7 +1,7 @@
 package pl.miloszgilga.iha.relay.server.security
 
 import io.github.oshai.kotlinlogging.KotlinLogging
-import pl.miloszgilga.iha.relay.server.bootstrap.ContentInitializer
+import pl.miloszgilga.iha.relay.server.bootstrap.ComponentLifecycle
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserRepository
 
 private val log = KotlinLogging.logger {}
@@ -10,7 +10,7 @@ internal class PasswordManager(
   private val userRepository: UserRepository,
   private val username: String = "admin",
   private val passwordLength: Int = 16,
-) : ContentInitializer {
+) : ComponentLifecycle {
 
   override fun init() {
     when {
@@ -64,5 +64,8 @@ internal class PasswordManager(
   private fun printLoginDetails(rawPassword: String) {
     println("\n\tadmin username: $username")
     println("\tadmin password: $rawPassword\n")
+  }
+
+  override fun close() {
   }
 }

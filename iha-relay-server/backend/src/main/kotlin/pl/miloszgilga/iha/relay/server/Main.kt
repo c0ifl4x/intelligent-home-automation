@@ -50,10 +50,10 @@ fun main() {
     val userRepository: UserRepository = JdbiUserRepository(corePool)
     val pairedDeviceRepository: PairedDeviceRepository = JdbiPairedDeviceRepository(corePool)
 
-    PasswordManager(
+    val passwordManager = PasswordManager(
       userRepository = userRepository,
       username = "admin"
-    ).init()
+    ).startManaged()
 
     ExpiredSessionRemoval(sessionRepository).startManaged()
 
