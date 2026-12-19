@@ -1,6 +1,6 @@
-package pl.miloszgilga.iha.relay.server.ws
+package pl.miloszgilga.iha.relay.server.http.ws
 
-interface OpCode {
+internal interface OpCode {
   val code: Int
 
   val category: Int
@@ -21,7 +21,7 @@ interface OpCode {
   }
 }
 
-enum class AppOpCode(category: Int, action: Int) : OpCode {
+internal enum class AppOpCode(category: Int, action: Int) : OpCode {
   HEARTBEAT(1, 1),              // 65537
   ENV_STATUS(2, 1),             // 131073
   DOORBELL_RING(2, 2),          // 131074
