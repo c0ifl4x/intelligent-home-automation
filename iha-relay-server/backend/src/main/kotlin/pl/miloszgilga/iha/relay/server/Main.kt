@@ -11,6 +11,15 @@ import pl.miloszgilga.iha.relay.server.db.core.repository.SessionRepository
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserRepository
 import pl.miloszgilga.iha.relay.server.db.metrics.DuckDbConnectionPool
 import pl.miloszgilga.iha.relay.server.db.metrics.EnvMetricBatchWriter
+import pl.miloszgilga.iha.relay.server.http.HttpService
+import pl.miloszgilga.iha.relay.server.http.HttpSessionAuth
+import pl.miloszgilga.iha.relay.server.http.SessionAuthenticator
+import pl.miloszgilga.iha.relay.server.http.route.AuthRoutes
+import pl.miloszgilga.iha.relay.server.http.ws.DoorbellModeSetHandler
+import pl.miloszgilga.iha.relay.server.http.ws.DoorbellRingHandler
+import pl.miloszgilga.iha.relay.server.http.ws.HeartbeatHandler
+import pl.miloszgilga.iha.relay.server.http.ws.WsAuthenticator
+import pl.miloszgilga.iha.relay.server.http.ws.WsSessionRegistry
 import pl.miloszgilga.iha.relay.server.mqtt.MqttConnectionHandler
 import pl.miloszgilga.iha.relay.server.mqtt.MqttDoorbellOnRingEventHandler
 import pl.miloszgilga.iha.relay.server.mqtt.MqttEnvStatusHandler
@@ -24,7 +33,6 @@ import pl.miloszgilga.iha.relay.server.security.ExpiredSessionRemoval
 import pl.miloszgilga.iha.relay.server.security.PasswordManager
 import pl.miloszgilga.iha.relay.server.security.Permission
 import pl.miloszgilga.iha.relay.server.security.permissionManagerOf
-import pl.miloszgilga.iha.relay.server.ws.WsSessionRegistry
 
 fun main() {
   SLF4JBridgeHandler.removeHandlersForRootLogger()
@@ -61,7 +69,7 @@ fun main() {
 
     val wsSessionRegistry = WsSessionRegistry(permissionManager)
 
-    MqttService(
+    val mqttService = MqttService(
       port = 1883,
       brokerClientId = "HomeAutomationRelayMqttBroker",
       connectionCallback = MqttConnectionHandler(),
@@ -71,6 +79,35 @@ fun main() {
         MqttOnDoorbellClientRingHandler(wsSessionRegistry),
         MqttOnDoorbellModeSetHandler(wsSessionRegistry),
       )
+    ).startManaged()
+
+    val sessionAuthenticator = SessionAuthenticator(
+      sessionRepository = sessionRepository,
+      permissionManager = permissionManager,
+    )
+    val sessionAuth = HttpSessionAuth(
+      authenticator = sessionAuthenticator,
+      permissionManager = permissionManager,
+      sessionTtlSec = 6000,
+    )
+    HttpService(
+      port = 8080,
+      wsAuthenticator = WsAuthenticator(authenticator = sessionAuthenticator),
+      wsSessionRegistry = wsSessionRegistry,
+      permissionManager = permissionManager,
+      wsMessageHandlers = setOf(
+        DoorbellModeSetHandler(mqttService, wsSessionRegistry),
+        DoorbellRingHandler(mqttService, wsSessionRegistry),
+        HeartbeatHandler(wsSessionRegistry),
+      ),
+      routes = listOf(
+        AuthRoutes(
+          passwordManager = passwordManager,
+          userRepository = userRepository,
+          sessionRepository = sessionRepository,
+          sessionAuth = sessionAuth,
+        ),
+      ),
     ).startManaged()
 
     MdnsService(
