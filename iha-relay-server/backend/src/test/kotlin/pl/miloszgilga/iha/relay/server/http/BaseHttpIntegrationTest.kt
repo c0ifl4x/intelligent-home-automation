@@ -16,7 +16,9 @@ import java.net.URI
 import java.net.http.HttpClient
 
 internal abstract class BaseHttpIntegrationTest {
-  protected val port: Int = findFreePort()
+  protected var port: Int = 0
+    private set
+
   protected val permissionManager = permissionManagerOf<Permission>()
 
   protected lateinit var userRepository: InMemoryUserRepository
@@ -34,6 +36,7 @@ internal abstract class BaseHttpIntegrationTest {
 
   @BeforeEach
   fun startServer() {
+    port = findFreePort()
     userRepository = InMemoryUserRepository()
     sessionRepository = InMemorySessionRepository(userRepository)
     passwordManager = PasswordManager(userRepository)
