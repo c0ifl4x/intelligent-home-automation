@@ -33,6 +33,7 @@ import pl.miloszgilga.iha.relay.server.security.ExpiredSessionRemoval
 import pl.miloszgilga.iha.relay.server.security.PasswordManager
 import pl.miloszgilga.iha.relay.server.security.Permission
 import pl.miloszgilga.iha.relay.server.security.permissionManagerOf
+import pl.miloszgilga.iha.relay.server.service.AuthServiceImpl
 
 fun main() {
   SLF4JBridgeHandler.removeHandlersForRootLogger()
@@ -102,9 +103,7 @@ fun main() {
       ),
       routes = listOf(
         AuthRoutes(
-          passwordManager = passwordManager,
-          userRepository = userRepository,
-          sessionRepository = sessionRepository,
+          authService = AuthServiceImpl(passwordManager, userRepository, sessionRepository, sessionAuthenticator),
           sessionAuth = sessionAuth,
         ),
       ),
