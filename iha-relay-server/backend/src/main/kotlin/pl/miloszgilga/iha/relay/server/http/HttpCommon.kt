@@ -1,6 +1,9 @@
 package pl.miloszgilga.iha.relay.server.http
 
 import io.javalin.http.Context
+import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
+import pl.miloszgilga.iha.relay.server.http.exception.ApiErrorCode
+import pl.miloszgilga.iha.relay.server.http.exception.UnauthorizedApiException
 
 internal const val SID_COOKIE_NAME = "JSESSIONID"
 internal const val SID_HEADER_NAME = "x-jsessionid"
@@ -17,6 +20,9 @@ internal fun Context.isHttpsRequest(): Boolean = when {
 }
 
 internal inline fun <T : Any, E : Throwable> T?.orThrow(exception: () -> E): T = this ?: throw exception()
+
+internal fun Context.requireAuthenticatedUser(): UserDetails =
+  attribute<UserDetails>(ATTR_AUTH_USER).orThrow { UnauthorizedApiException(ApiErrorCode.SESSION_INVALID) }
 
 internal fun String.flattenPayload(): String = replace(Regex("\\s+"), " ").trim()
 
