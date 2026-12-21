@@ -2,19 +2,15 @@ package pl.miloszgilga.iha.relay.server.http
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.javalin.http.Context
-import io.javalin.http.HttpStatus
-import io.javalin.http.UnauthorizedResponse
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
+import pl.miloszgilga.iha.relay.server.http.exception.ApiErrorCode
+import pl.miloszgilga.iha.relay.server.http.exception.ForbiddenApiException
+import pl.miloszgilga.iha.relay.server.http.exception.UnauthorizedApiException
 import pl.miloszgilga.iha.relay.server.security.Permission
 import pl.miloszgilga.iha.relay.server.security.PermissionManager
 import javax.security.auth.login.LoginException
 
 private val log = KotlinLogging.logger {}
-
-internal class HttpApiException(
-  val status: HttpStatus,
-  override val message: String = status.message,
-) : RuntimeException(message)
 
 internal class HttpSessionAuth(
   private val authenticator: SessionAuthenticator,
@@ -42,7 +38,7 @@ internal class HttpSessionAuth(
       when (ex) {
         is LoginException -> {
           log.warn { "Authentication failed: ${ex.message}" }
-          throw UnauthorizedResponse(ex.message ?: "Unauthorized")
+          throw UnauthorizedApiException(ApiErrorCode.SESSION_INVALID)
         }
 
         else -> throw ex
@@ -61,7 +57,10 @@ internal class HttpSessionAuth(
           "Access DENIED, user '${userDetails.username}' missing permission: '${permission.name}' " +
             "(current mask: ${userDetails.permissionsMask})"
         }
-        throw HttpApiException(HttpStatus.FORBIDDEN, "Forbidden")
+        throw ForbiddenApiException(
+          code = ApiErrorCode.FORBIDDEN,
+          details = mapOf("permission" to permission.name),
+        )
       }
     }
   }

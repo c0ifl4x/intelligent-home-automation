@@ -7,6 +7,7 @@ import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
 import pl.miloszgilga.iha.relay.server.http.BaseHttpIntegrationTest
 import pl.miloszgilga.iha.relay.server.http.RouteRegistrar
 import pl.miloszgilga.iha.relay.server.http.SID_HEADER_NAME
+import pl.miloszgilga.iha.relay.server.http.exception.ApiErrorCode
 import pl.miloszgilga.iha.relay.server.security.Permission
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
@@ -66,7 +67,7 @@ internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
     val response = client.send(request, HttpResponse.BodyHandlers.ofString())
     // then
     response.statusCode() shouldBe 400
-    response.body() shouldContain "Invalid request body"
+    response.body() shouldContain ApiErrorCode.INVALID_BODY.name
   }
 
   @Test
@@ -81,6 +82,7 @@ internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
     val response = client.send(request, HttpResponse.BodyHandlers.ofString())
     // then
     response.statusCode() shouldBe 401
+    response.body() shouldContain ApiErrorCode.INVALID_CREDENTIALS.name
   }
 
   @Test
@@ -94,5 +96,6 @@ internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
     val response = client.send(request, HttpResponse.BodyHandlers.ofString())
     // then
     response.statusCode() shouldBe 401
+    response.body() shouldContain ApiErrorCode.SESSION_INVALID.name
   }
 }

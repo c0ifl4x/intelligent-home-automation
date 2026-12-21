@@ -9,11 +9,14 @@ import io.javalin.http.bodyAsClass
 import pl.miloszgilga.iha.relay.server.db.core.repository.SessionRepository
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserRepository
 import pl.miloszgilga.iha.relay.server.http.ATTR_SESSION_ID
-import pl.miloszgilga.iha.relay.server.http.HttpApiException
 import pl.miloszgilga.iha.relay.server.http.HttpSessionAuth
 import pl.miloszgilga.iha.relay.server.http.RouteRegistrar
 import pl.miloszgilga.iha.relay.server.http.SID_HEADER_NAME
 import pl.miloszgilga.iha.relay.server.http.clearSessionCookie
+import pl.miloszgilga.iha.relay.server.http.exception.ApiErrorCode
+import pl.miloszgilga.iha.relay.server.http.exception.InternalServerErrorApiException
+import pl.miloszgilga.iha.relay.server.http.exception.NotFoundApiException
+import pl.miloszgilga.iha.relay.server.http.exception.UnauthorizedApiException
 import pl.miloszgilga.iha.relay.server.http.orThrow
 import pl.miloszgilga.iha.relay.server.http.protectedDelete
 import pl.miloszgilga.iha.relay.server.http.setSessionCookie
@@ -49,23 +52,24 @@ internal class AuthRoutes(
     val request = ctx.bodyAsClass<LoginRequest>()
     val (username, password) = when {
       request.username.isNullOrBlank() || request.password.isNullOrBlank() ->
-        throw HttpApiException(HttpStatus.UNAUTHORIZED, "Invalid credentials")
+        throw UnauthorizedApiException(ApiErrorCode.INVALID_CREDENTIALS)
 
       else -> request.username to request.password
     }
-
     passwordManager.verify(username, password)
       .takeIf { it }
-      .orThrow { HttpApiException(HttpStatus.UNAUTHORIZED, "Invalid credentials") }
+      .orThrow { UnauthorizedApiException(ApiErrorCode.INVALID_CREDENTIALS) }
 
-    val userId = userRepository.getUserId(username)
-      .orThrow { HttpApiException(HttpStatus.UNAUTHORIZED, "Invalid credentials") }
+    val userId = userRepository
+      .getUserId(username)
+      .orThrow { UnauthorizedApiException(ApiErrorCode.INVALID_CREDENTIALS) }
 
     val sessionToken = UUID.randomUUID().toString()
     val expiresAt = Instant.now().plusSeconds(sessionAuth.sessionTtl)
+
     sessionRepository.createSession(sessionToken, userId, expiresAt)
       .takeIf { it }
-      .orThrow { HttpApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to create session") }
+      .orThrow { InternalServerErrorApiException(ApiErrorCode.SESSION_CREATE_FAILED) }
 
     ctx.setSessionCookie(sessionToken, sessionAuth.sessionTtlSec)
     ctx.status(HttpStatus.OK)
@@ -73,12 +77,13 @@ internal class AuthRoutes(
   }
 
   private fun logout(ctx: Context) {
-    val sessionId = ctx.attribute<String>(ATTR_SESSION_ID)
-      .orThrow { HttpApiException(HttpStatus.NOT_FOUND, "Session not found") }
+    val sessionId = ctx
+      .attribute<String>(ATTR_SESSION_ID)
+      .orThrow { NotFoundApiException(ApiErrorCode.SESSION_NOT_FOUND) }
 
     sessionRepository.destroySession(sessionId)
       .takeIf { it }
-      .orThrow { HttpApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to destroy session") }
+      .orThrow { InternalServerErrorApiException(ApiErrorCode.SESSION_DESTROY_FAILED) }
 
     ctx.clearSessionCookie()
     ctx.status(HttpStatus.NO_CONTENT)

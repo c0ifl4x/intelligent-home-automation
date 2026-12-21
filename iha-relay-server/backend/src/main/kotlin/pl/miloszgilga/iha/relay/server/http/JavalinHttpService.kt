@@ -9,6 +9,7 @@ import io.javalin.json.JsonMapper
 import org.eclipse.jetty.util.thread.QueuedThreadPool
 import pl.miloszgilga.iha.relay.server.bootstrap.ComponentLifecycle
 import pl.miloszgilga.iha.relay.server.bootstrap.CriticalException
+import pl.miloszgilga.iha.relay.server.http.exception.HttpExceptionHandlers
 import pl.miloszgilga.iha.relay.server.http.ws.JavalinWsConfig
 import pl.miloszgilga.iha.relay.server.http.ws.WsAuthenticator
 import pl.miloszgilga.iha.relay.server.http.ws.WsMessageHandler
