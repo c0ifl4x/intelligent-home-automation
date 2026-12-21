@@ -10,6 +10,7 @@ internal class PasswordManager(
   private val userRepository: UserRepository,
   private val username: String = "admin",
   private val passwordLength: Int = 16,
+  private val onPasswordGenerated: ((username: String, rawPassword: String) -> Unit)? = null,
 ) : ComponentLifecycle {
 
   override fun init() {
@@ -62,6 +63,7 @@ internal class PasswordManager(
   }
 
   private fun printLoginDetails(rawPassword: String) {
+    onPasswordGenerated?.invoke(username, rawPassword)
     println("\n\tadmin username: $username")
     println("\tadmin password: $rawPassword\n")
   }

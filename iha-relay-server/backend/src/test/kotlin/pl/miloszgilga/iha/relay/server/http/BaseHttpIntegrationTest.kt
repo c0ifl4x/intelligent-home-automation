@@ -19,6 +19,9 @@ internal abstract class BaseHttpIntegrationTest {
   protected var port: Int = 0
     private set
 
+  protected var generatedAdminPassword: String? = null
+    private set
+
   protected val permissionManager = permissionManagerOf<Permission>()
 
   protected lateinit var userRepository: InMemoryUserRepository
@@ -39,7 +42,10 @@ internal abstract class BaseHttpIntegrationTest {
     port = findFreePort()
     userRepository = InMemoryUserRepository()
     sessionRepository = InMemorySessionRepository(userRepository)
-    passwordManager = PasswordManager(userRepository)
+    passwordManager = PasswordManager(
+      userRepository = userRepository,
+      onPasswordGenerated = { _, rawPassword -> generatedAdminPassword = rawPassword },
+    )
 
     seedFixtures()
     passwordManager.init()
