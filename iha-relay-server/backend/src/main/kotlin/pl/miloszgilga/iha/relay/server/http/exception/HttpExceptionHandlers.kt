@@ -17,6 +17,11 @@ internal data class ApiErrorResponse(
   val details: Map<String, String>? = null,
 )
 
+private fun Throwable.findApiHttpException(): ApiHttpException? =
+  generateSequence(this) { it.cause }
+    .filterIsInstance<ApiHttpException>()
+    .firstOrNull()
+
 internal abstract class BaseExceptionHandler {
   protected fun respondJson(
     ctx: Context,
@@ -55,13 +60,14 @@ internal class GenericApiHttpException(
 internal class HttpExceptionHandlers : BaseExceptionHandler() {
   fun register(config: JavalinConfig) {
     registerHandler<ApiHttpException>(config) { ex, ctx ->
-      log.warn {
-        "API error (${ex.httpStatus.code}/${ex.code.name}) on ${ctx.method()} ${ctx.path()}, " +
-          "details=${ex.details}"
-      }
+      logUnwrappedApiException(ex, ctx)
       ex
     }
     registerHandler<HttpResponseException>(config) { ex, ctx ->
+      ex.findApiHttpException()?.let { apiEx ->
+        logUnwrappedApiException(apiEx, ctx)
+        return@registerHandler apiEx
+      }
       val status = HttpStatus.entries.firstOrNull { it.code == ex.status } ?: HttpStatus.INTERNAL_SERVER_ERROR
       val code = if (status == HttpStatus.INTERNAL_SERVER_ERROR) {
         ApiErrorCode.INTERNAL_ERROR
@@ -75,17 +81,36 @@ internal class HttpExceptionHandlers : BaseExceptionHandler() {
       GenericApiHttpException(status, code, ex.details)
     }
     registerHandler<MismatchedInputException>(config) { ex, ctx ->
+      ex.findApiHttpException()?.let { apiEx ->
+        logUnwrappedApiException(apiEx, ctx)
+        return@registerHandler apiEx
+      }
       val reason = ex.cause?.message ?: ex.originalMessage ?: "Invalid request payload"
       log.warn { "Malformed JSON body on ${ctx.method()} ${ctx.path()}: $reason" }
       BadRequestApiException(ApiErrorCode.INVALID_BODY)
     }
     registerHandler<StreamReadException>(config) { ex, ctx ->
+      ex.findApiHttpException()?.let { apiEx ->
+        logUnwrappedApiException(apiEx, ctx)
+        return@registerHandler apiEx
+      }
       log.warn { "Malformed JSON syntax on ${ctx.method()} ${ctx.path()}: ${ex.originalMessage}" }
       BadRequestApiException(ApiErrorCode.INVALID_BODY)
     }
     registerHandler<Exception>(config) { ex, ctx ->
+      ex.findApiHttpException()?.let { apiEx ->
+        logUnwrappedApiException(apiEx, ctx)
+        return@registerHandler apiEx
+      }
       log.error(ex) { "An unexpected error occurred on ${ctx.method()} ${ctx.path()}: ${ex.message}" }
       InternalServerErrorApiException(ApiErrorCode.INTERNAL_ERROR)
+    }
+  }
+
+  private fun logUnwrappedApiException(ex: ApiHttpException, ctx: Context) {
+    log.warn {
+      "API error (${ex.httpStatus.code}/${ex.code.name}) on ${ctx.method()} ${ctx.path()}, " +
+        "details=${ex.details}"
     }
   }
 }

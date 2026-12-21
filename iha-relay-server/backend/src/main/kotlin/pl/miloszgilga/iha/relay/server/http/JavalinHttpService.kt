@@ -30,8 +30,11 @@ private class Jackson3JsonMapper(private val objectMapper: ObjectMapper = jackso
   override fun toJsonString(obj: Any, type: Type): String = objectMapper.writeValueAsString(obj)
 
   override fun <T : Any> fromJsonString(json: String, targetType: Type): T {
-    val javaType = objectMapper.typeFactory.constructType(targetType)
-    return objectMapper.readValue(json, javaType)
+    val value: T = objectMapper.readValue(json, objectMapper.typeFactory.constructType(targetType))
+    if (value is Validatable) {
+      value.validate()
+    }
+    return value
   }
 }
 
