@@ -9,10 +9,23 @@ import pl.miloszgilga.iha.relay.server.http.RouteRegistrar
 import pl.miloszgilga.iha.relay.server.http.SID_HEADER_NAME
 import pl.miloszgilga.iha.relay.server.http.exception.ApiErrorCode
 import pl.miloszgilga.iha.relay.server.security.Permission
+import pl.miloszgilga.iha.relay.server.service.AuthServiceImpl
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 
 internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
+  private val adminPassword: String
+    get() = generatedAdminPassword ?: error("Admin password was not generated during setup")
+
+  private val authService by lazy {
+    AuthServiceImpl(
+      passwordManager = passwordManager,
+      userRepository = userRepository,
+      sessionRepository = sessionRepository,
+      authenticator = authenticator,
+    )
+  }
+
   override fun seedFixtures() {
     userRepository.seedUser(
       details = UserDetails(
@@ -23,21 +36,24 @@ internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
         isSystemAccount = true,
       ),
       rawPassword = "secret",
+      hasDefaultPassword = true,
     )
   }
 
   override fun createRoutes(): RouteRegistrar = RouteRegistrar {
-    AuthRoutes(passwordManager, userRepository, sessionRepository, sessionAuth).register()
+    AuthRoutes(authService, sessionAuth).register()
   }
 
   @Test
   fun `login returns 200 with session id and logout invalidates it`() {
     // given
-    val loginRequest = HttpRequest.newBuilder()
-      .uri(uri("/api/v1/auth/login"))
-      .header("Content-Type", "application/json")
-      .POST(HttpRequest.BodyPublishers.ofString("""{"username":"admin","password":"secret"}"""))
-      .build()
+    val loginRequest = postJson(
+      path = "/api/v1/auth/login",
+      body = mapOf(
+        "username" to "admin",
+        "password" to adminPassword,
+      ),
+    )
     // when
     val loginResponse = client.send(loginRequest, HttpResponse.BodyHandlers.ofString())
     // then
@@ -58,11 +74,7 @@ internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
   @Test
   fun `login returns 400 on malformed json body`() {
     // given
-    val request = HttpRequest.newBuilder()
-      .uri(uri("/api/v1/auth/login"))
-      .header("Content-Type", "application/json")
-      .POST(HttpRequest.BodyPublishers.ofString("{broken"))
-      .build()
+    val request = postJson("/api/v1/auth/login", "{broken")
     // when
     val response = client.send(request, HttpResponse.BodyHandlers.ofString())
     // then
@@ -73,11 +85,13 @@ internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
   @Test
   fun `login returns 401 on invalid credentials`() {
     // given
-    val request = HttpRequest.newBuilder()
-      .uri(uri("/api/v1/auth/login"))
-      .header("Content-Type", "application/json")
-      .POST(HttpRequest.BodyPublishers.ofString("""{"username":"admin","password":"wrong"}"""))
-      .build()
+    val request = postJson(
+      path = "/api/v1/auth/login",
+      body = mapOf(
+        "username" to "admin",
+        "password" to "wrong",
+      ),
+    )
     // when
     val response = client.send(request, HttpResponse.BodyHandlers.ofString())
     // then
@@ -97,5 +111,190 @@ internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
     // then
     response.statusCode() shouldBe 401
     response.body() shouldContain ApiErrorCode.SESSION_INVALID.name
+  }
+
+  @Test
+  fun `change password returns 400 with PASSWORD_TOO_WEAK when new password does not meet policy`() {
+    // given
+    val loginResponse = client.send(
+      postJson(
+        path = "/api/v1/auth/login",
+        body = mapOf(
+          "username" to "admin",
+          "password" to adminPassword,
+        ),
+      ),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+    loginResponse.statusCode() shouldBe 200
+    val sessionId = extractSessionId(loginResponse.body())
+    // when
+    val response = client.send(
+      postJson(
+        path = "/api/v1/auth/password",
+        body = mapOf(
+          "currentPassword" to adminPassword,
+          "newPassword" to "weak",
+          "repeatNewPassword" to "weak",
+        ),
+        sessionId = sessionId,
+      ),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+    // then
+    response.statusCode() shouldBe 400
+    response.body() shouldContain ApiErrorCode.PASSWORD_TOO_WEAK.name
+    userRepository.userHasDefaultPassword("admin") shouldBe true
+  }
+
+  @Test
+  fun `change password returns 400 with PASSWORD_MISMATCH when passwords differ`() {
+    // given
+    val loginResponse = client.send(
+      postJson(
+        path = "/api/v1/auth/login",
+        body = mapOf(
+          "username" to "admin",
+          "password" to adminPassword,
+        ),
+      ),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+    loginResponse.statusCode() shouldBe 200
+    val sessionId = extractSessionId(loginResponse.body())
+    // when
+    val response = client.send(
+      postJson(
+        path = "/api/v1/auth/password",
+        body = mapOf(
+          "currentPassword" to adminPassword,
+          "newPassword" to "NewPassword123",
+          "repeatNewPassword" to "OtherPassword123",
+        ),
+        sessionId = sessionId,
+      ),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+    // then
+    response.statusCode() shouldBe 400
+    response.body() shouldContain ApiErrorCode.PASSWORD_MISMATCH.name
+    userRepository.userHasDefaultPassword("admin") shouldBe true
+  }
+
+  @Test
+  fun `onboarding flow requires password change, rejects same password, and clears default flag`() {
+    // given - admin seeded with default_password = true in fixtures
+    val loginResponse = client.send(
+      postJson(
+        path = "/api/v1/auth/login",
+        body = mapOf(
+          "username" to "admin",
+          "password" to adminPassword,
+        ),
+      ),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+    loginResponse.statusCode() shouldBe 200
+    loginResponse.body() shouldContain """"mustChangePassword":true"""
+    val sessionId = extractSessionId(loginResponse.body())
+
+    // when - try to set the same password as current
+    val samePasswordResponse = client.send(
+      postJson(
+        path = "/api/v1/auth/password",
+        body = mapOf(
+          "currentPassword" to adminPassword,
+          "newPassword" to adminPassword,
+          "repeatNewPassword" to adminPassword,
+        ),
+        sessionId = sessionId,
+      ),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+    // then
+    samePasswordResponse.statusCode() shouldBe 400
+    samePasswordResponse.body() shouldContain "same_as_current"
+
+    // when - change to a strong new password
+    val changeResponse = client.send(
+      postJson(
+        path = "/api/v1/auth/password",
+        body = mapOf(
+          "currentPassword" to adminPassword,
+          "newPassword" to "NewPassword123",
+          "repeatNewPassword" to "NewPassword123",
+        ),
+        sessionId = sessionId,
+      ),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+    // then
+    changeResponse.statusCode() shouldBe 204
+    userRepository.userHasDefaultPassword("admin") shouldBe false
+
+    val statusResponse = client.send(
+      HttpRequest.newBuilder()
+        .uri(uri("/api/v1/auth/password/status"))
+        .header(SID_HEADER_NAME, sessionId)
+        .GET()
+        .build(),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+    statusResponse.statusCode() shouldBe 200
+    statusResponse.body() shouldContain """"mustChangePassword":false"""
+
+    val meResponse = client.send(
+      HttpRequest.newBuilder()
+        .uri(uri("/api/v1/auth/me"))
+        .header(SID_HEADER_NAME, sessionId)
+        .GET()
+        .build(),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+    meResponse.statusCode() shouldBe 200
+    meResponse.body() shouldContain """"authenticated":true"""
+
+    // when - old password must fail, new password must succeed with mustChangePassword = false
+    val oldPasswordLogin = client.send(
+      postJson(
+        path = "/api/v1/auth/login",
+        body = mapOf(
+          "username" to "admin",
+          "password" to adminPassword,
+        ),
+      ),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+    oldPasswordLogin.statusCode() shouldBe 401
+
+    val newPasswordLogin = client.send(
+      postJson(
+        path = "/api/v1/auth/login",
+        body = mapOf(
+          "username" to "admin",
+          "password" to "NewPassword123",
+        ),
+      ),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+    newPasswordLogin.statusCode() shouldBe 200
+    newPasswordLogin.body() shouldContain """"mustChangePassword":false"""
+  }
+
+  private fun postJson(path: String, body: Any, sessionId: String? = null): HttpRequest {
+    val json = when (body) {
+      is String -> body
+      else -> jsonMapper.writeValueAsString(body)
+    }
+    return HttpRequest.newBuilder()
+      .uri(uri(path))
+      .header("Content-Type", "application/json")
+      .apply {
+        if (sessionId != null) {
+          header(SID_HEADER_NAME, sessionId)
+        }
+      }
+      .POST(HttpRequest.BodyPublishers.ofString(json))
+      .build()
   }
 }
