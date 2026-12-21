@@ -11,6 +11,7 @@ import pl.miloszgilga.iha.relay.server.http.ws.WsSessionRegistry
 import pl.miloszgilga.iha.relay.server.security.PasswordManager
 import pl.miloszgilga.iha.relay.server.security.Permission
 import pl.miloszgilga.iha.relay.server.security.permissionManagerOf
+import tools.jackson.databind.json.JsonMapper
 import java.net.ServerSocket
 import java.net.URI
 import java.net.http.HttpClient
@@ -23,6 +24,7 @@ internal abstract class BaseHttpIntegrationTest {
     private set
 
   protected val permissionManager = permissionManagerOf<Permission>()
+  protected val jsonMapper: JsonMapper = JsonMapper.builder().build()
 
   protected lateinit var userRepository: InMemoryUserRepository
   protected lateinit var sessionRepository: InMemorySessionRepository
