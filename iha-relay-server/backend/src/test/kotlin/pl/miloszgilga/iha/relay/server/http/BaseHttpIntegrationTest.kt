@@ -61,6 +61,7 @@ internal abstract class BaseHttpIntegrationTest {
   @AfterEach
   fun tearDown() {
     httpService.runCatching { close() }
+    wsSessionRegistry.runCatching { close() }
     passwordManager.runCatching { close() }
   }
 
