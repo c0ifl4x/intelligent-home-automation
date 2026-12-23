@@ -26,8 +26,11 @@ import pl.miloszgilga.iha.relay.server.http.protectedDelete
 import pl.miloszgilga.iha.relay.server.http.protectedGet
 import pl.miloszgilga.iha.relay.server.http.protectedPost
 import pl.miloszgilga.iha.relay.server.http.requireAuthenticatedUser
+import pl.miloszgilga.iha.relay.server.http.resolveAccessContract
 import pl.miloszgilga.iha.relay.server.http.setSessionCookie
 import pl.miloszgilga.iha.relay.server.http.validate
+import pl.miloszgilga.iha.relay.server.security.Permission
+import pl.miloszgilga.iha.relay.server.security.PermissionManager
 import pl.miloszgilga.iha.relay.server.security.isValidPassword
 import pl.miloszgilga.iha.relay.server.service.AuthService
 
@@ -70,6 +73,8 @@ internal data class SessionUserDto(
 internal data class CurrentUserResponse(
   val authenticated: Boolean,
   val user: SessionUserDto?,
+  val permissions: List<String> = emptyList(),
+  val allowedPatterns: List<String> = emptyList(),
 )
 
 internal data class ChangePasswordRequest(
@@ -127,6 +132,7 @@ internal data class PasswordPolicyStatusResponse(
 
 internal class AuthRoutes(
   private val authService: AuthService,
+  private val permissionManager: PermissionManager<Permission>,
   private val sessionAuth: HttpSessionAuth,
 ) : RouteRegistrar {
 
@@ -193,11 +199,14 @@ internal class AuthRoutes(
       cookieToken = ctx.cookie(SID_COOKIE_NAME),
       renewTtlSeconds = sessionAuth.sessionTtl,
     )
+    val accessContract = resolveAccessContract(user, permissionManager)
     ctx.status(HttpStatus.OK)
     ctx.json(
       CurrentUserResponse(
         authenticated = user != null,
         user = user?.toDto(),
+        permissions = accessContract.permissions,
+        allowedPatterns = accessContract.allowedPatterns,
       ),
     )
   }

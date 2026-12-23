@@ -113,6 +113,7 @@ fun main() {
         ServerInfoRoutes(),
         AuthRoutes(
           authService = AuthServiceImpl(passwordManager, userRepository, sessionRepository, sessionAuthenticator),
+          permissionManager = permissionManager,
           sessionAuth = sessionAuth,
         ),
         UserRoutes(

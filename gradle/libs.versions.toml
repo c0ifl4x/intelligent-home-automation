@@ -1,5 +1,6 @@
 [versions]
 argon = "2.12"
+buildConfig = "6.1.2"
 duckdb = "2.0.1.0"
 espIdf = "3.2.0"
 flyway = "13.13.0"
@@ -51,6 +52,7 @@ openapi-adnotation-processor = { module = "io.javalin.community.openapi:openapi-
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite" }
 
 [plugins]
+build-config = { id = "com.github.gmazzo.buildconfig", version.ref = "buildConfig" }
 esp-idf = { id = "pl.miloszgilga.gradle.esp-idf", version.ref = "espIdf" }
 esp-idf-components = { id = "pl.miloszgilga.gradle.esp-idf-components", version.ref = "espIdf" }
 frontend-builder = { id = "pl.miloszgilga.gradle.frontend-builder", version.ref = "webEmbed" }

@@ -41,7 +41,7 @@ internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
   }
 
   override fun createRoutes(): RouteRegistrar = RouteRegistrar {
-    AuthRoutes(authService, sessionAuth).register()
+    AuthRoutes(authService, permissionManager, sessionAuth).register()
   }
 
   @Test
@@ -253,6 +253,8 @@ internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
     )
     meResponse.statusCode() shouldBe 200
     meResponse.body() shouldContain """"authenticated":true"""
+    meResponse.body() shouldContain """"permissions":["${Permission.ADMIN.name}"]"""
+    meResponse.body() shouldContain """"allowedPatterns":["/**"]"""
 
     // when - old password must fail, new password must succeed with mustChangePassword = false
     val oldPasswordLogin = client.send(
@@ -279,6 +281,69 @@ internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
     )
     newPasswordLogin.statusCode() shouldBe 200
     newPasswordLogin.body() shouldContain """"mustChangePassword":false"""
+  }
+
+  @Test
+  fun `me returns unauthenticated contract without session`() {
+    // given
+    val request = HttpRequest.newBuilder()
+      .uri(uri("/api/v1/auth/me"))
+      .GET()
+      .build()
+    // when
+    val response = client.send(request, HttpResponse.BodyHandlers.ofString())
+    // then
+    response.statusCode() shouldBe 200
+    response.body() shouldContain """"authenticated":false"""
+    response.body() shouldContain """"permissions":[]"""
+    response.body() shouldContain """"allowedPatterns":[]"""
+  }
+
+  @Test
+  fun `me returns filtered permissions and route patterns for non-admin user`() {
+    // given
+    val mask = permissionManager.generateMask(
+      listOf(
+        Permission.ENV_STATUS_VIEWER.name,
+        Permission.MANAGE_USERS.name,
+      ),
+    )
+    val password = "UserPassword123"
+    userRepository.seedUser(
+      details = UserDetails(
+        id = 2L,
+        username = "operator",
+        isActive = true,
+        permissionsMask = mask,
+        isSystemAccount = false,
+      ),
+      rawPassword = password,
+      hasDefaultPassword = false,
+    )
+    val loginResponse = client.send(
+      postJson(
+        path = "/api/v1/auth/login",
+        body = mapOf(
+          "username" to "operator",
+          "password" to password,
+        ),
+      ),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+    loginResponse.statusCode() shouldBe 200
+    val sessionId = extractSessionId(loginResponse.body())
+    val meRequest = HttpRequest.newBuilder()
+      .uri(uri("/api/v1/auth/me"))
+      .header(SID_HEADER_NAME, sessionId)
+      .GET()
+      .build()
+    // when
+    val meResponse = client.send(meRequest, HttpResponse.BodyHandlers.ofString())
+    // then
+    meResponse.statusCode() shouldBe 200
+    meResponse.body() shouldContain """"authenticated":true"""
+    meResponse.body() shouldContain """"permissions":["ENV_STATUS_VIEWER","MANAGE_USERS"]"""
+    meResponse.body() shouldContain """"allowedPatterns":["/","/event-logs/**","/users/**","/settings/**"]"""
   }
 
   private fun postJson(path: String, body: Any, sessionId: String? = null): HttpRequest {

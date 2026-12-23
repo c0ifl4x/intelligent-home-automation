@@ -52,7 +52,7 @@ internal class UserRoutesIntegrationTest : BaseHttpIntegrationTest() {
 
   override fun createRoutes(): RouteRegistrar = RouteRegistrar {
     EndpointGroup {
-      AuthRoutes(authService, sessionAuth).register().addEndpoints()
+      AuthRoutes(authService, permissionManager, sessionAuth).register().addEndpoints()
       UserRoutes(userService, sessionAuth).register().addEndpoints()
     }
   }

@@ -1,5 +1,6 @@
 import org.gradle.api.tasks.testing.logging.TestLogEvent
 import pl.miloszgilga.hostplatform.HostPlatform
+import java.time.Instant
 
 plugins {
   application
@@ -8,6 +9,7 @@ plugins {
   alias(libs.plugins.jib)
   alias(libs.plugins.web.embed)
   alias(libs.plugins.host.platform)
+  alias(libs.plugins.build.config)
 }
 
 repositories {
@@ -115,4 +117,21 @@ jib {
     )
     creationTime.set("USE_CURRENT_TIMESTAMP")
   }
+}
+
+buildConfig {
+  useKotlinOutput()
+  className("AppBuildConfig")
+  packageName("pl.miloszgilga.iha.relay.server")
+
+  val commitLong = providers.gradleProperty("commitHash").orElse("unknown")
+  val commitShort = commitLong.map { hash ->
+    if (hash.length >= 7) hash.take(7) else hash
+  }
+  val buildTimestampMs = providers.provider {
+    Instant.now().toEpochMilli()
+  }
+  buildConfigField("String", "COMPILATION_LONG_HASH", commitLong.map { "\"$it\"" })
+  buildConfigField("String", "COMPILATION_HASH", commitShort.map { "\"$it\"" })
+  buildConfigField("Long", "BUILD_TIMESTAMP_MS", buildTimestampMs.map { it.toString() })
 }
