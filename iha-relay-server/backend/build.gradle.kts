@@ -3,6 +3,7 @@ import pl.miloszgilga.hostplatform.HostPlatform
 
 plugins {
   application
+  kotlin("kapt")
   alias(libs.plugins.kotlin.jvm)
   alias(libs.plugins.jib)
   alias(libs.plugins.web.embed)
@@ -21,7 +22,11 @@ kotlin {
 
 dependencies {
   implementation(libs.javalin)
+  implementation(libs.javalin.openapi)
+  implementation(libs.javalin.swagger)
   implementation(libs.jackson.kotlin)
+
+  kapt(libs.openapi.adnotation.processor)
 
   implementation(libs.duckdb)
   implementation(libs.flyway.duckdb)

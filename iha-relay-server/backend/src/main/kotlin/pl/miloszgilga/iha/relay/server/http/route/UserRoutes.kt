@@ -5,6 +5,13 @@ import io.javalin.apibuilder.EndpointGroup
 import io.javalin.http.Context
 import io.javalin.http.HttpStatus
 import io.javalin.http.bodyAsClass
+import io.javalin.openapi.HttpMethod
+import io.javalin.openapi.OpenApi
+import io.javalin.openapi.OpenApiContent
+import io.javalin.openapi.OpenApiParam
+import io.javalin.openapi.OpenApiRequestBody
+import io.javalin.openapi.OpenApiResponse
+import io.javalin.openapi.OpenApiSecurity
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
 import pl.miloszgilga.iha.relay.server.http.HttpSessionAuth
 import pl.miloszgilga.iha.relay.server.http.RouteRegistrar
@@ -131,6 +138,19 @@ internal class UserRoutes(
     }
   }
 
+  @OpenApi(
+    path = "/api/v1/users",
+    methods = [HttpMethod.GET],
+    summary = "List users and permission summary",
+    description = "Requires ADMIN permission.",
+    tags = ["Users"],
+    security = [OpenApiSecurity(name = "SessionHeaderAuth")],
+    responses = [
+      OpenApiResponse("200", content = [OpenApiContent(from = UsersListResponse::class)]),
+      OpenApiResponse("401", description = "Unauthorized"),
+      OpenApiResponse("403", description = "Forbidden"),
+    ],
+  )
   private fun listUsers(ctx: Context) {
     val (users, permissions) = userService.getUsersOverview()
     ctx.status(HttpStatus.OK)
@@ -150,12 +170,43 @@ internal class UserRoutes(
     )
   }
 
+  @OpenApi(
+    path = "/api/v1/users/permissions",
+    methods = [HttpMethod.GET],
+    summary = "List available permission options",
+    description = "Requires ADMIN permission.",
+    tags = ["Users"],
+    security = [OpenApiSecurity(name = "SessionHeaderAuth")],
+    responses = [
+      OpenApiResponse("200", content = [OpenApiContent(from = Array<PermissionOptionDto>::class)]),
+      OpenApiResponse("401", description = "Unauthorized"),
+      OpenApiResponse("403", description = "Forbidden"),
+    ],
+  )
   private fun listPermissionOptions(ctx: Context) {
     val options = userService.getPermissionOptions()
     ctx.status(HttpStatus.OK)
     ctx.json(options)
   }
 
+  @OpenApi(
+    path = "/api/v1/users",
+    methods = [HttpMethod.POST],
+    summary = "Create user",
+    description = "Requires ADMIN permission.",
+    tags = ["Users"],
+    security = [OpenApiSecurity(name = "SessionHeaderAuth")],
+    requestBody = OpenApiRequestBody(
+      required = true,
+      content = [OpenApiContent(from = CreateUserRequest::class)],
+    ),
+    responses = [
+      OpenApiResponse("201", content = [OpenApiContent(from = CreateUserResponse::class)]),
+      OpenApiResponse("400", description = "Validation error"),
+      OpenApiResponse("401", description = "Unauthorized"),
+      OpenApiResponse("403", description = "Forbidden"),
+    ],
+  )
   private fun createUser(ctx: Context) {
     val request = ctx.bodyAsClass<CreateUserRequest>()
     val result: CreatedUserResult = userService.createUser(
@@ -176,6 +227,22 @@ internal class UserRoutes(
     )
   }
 
+  @OpenApi(
+    path = "/api/v1/users/{userId}/privileges",
+    methods = [HttpMethod.GET],
+    summary = "Get user privileges",
+    description = "Requires ADMIN permission.",
+    tags = ["Users"],
+    security = [OpenApiSecurity(name = "SessionHeaderAuth")],
+    pathParams = [OpenApiParam(name = "userId", type = Long::class, required = true)],
+    responses = [
+      OpenApiResponse("200", content = [OpenApiContent(from = UserPrivilegesResponse::class)]),
+      OpenApiResponse("400", description = "Invalid userId"),
+      OpenApiResponse("401", description = "Unauthorized"),
+      OpenApiResponse("403", description = "Forbidden"),
+      OpenApiResponse("404", description = "User not found"),
+    ],
+  )
   private fun getUserPrivileges(ctx: Context) {
     val userId = ctx.parseUserId()
     val (user, permissions) = userService.getUserPrivileges(userId)
@@ -188,6 +255,26 @@ internal class UserRoutes(
     )
   }
 
+  @OpenApi(
+    path = "/api/v1/users/{userId}/privileges",
+    methods = [HttpMethod.PUT],
+    summary = "Update user privileges",
+    description = "Requires ADMIN permission.",
+    tags = ["Users"],
+    security = [OpenApiSecurity(name = "SessionHeaderAuth")],
+    pathParams = [OpenApiParam(name = "userId", type = Long::class, required = true)],
+    requestBody = OpenApiRequestBody(
+      required = true,
+      content = [OpenApiContent(from = UpdateUserPrivilegesRequest::class)],
+    ),
+    responses = [
+      OpenApiResponse("204", description = "Privileges updated"),
+      OpenApiResponse("400", description = "Invalid request or userId"),
+      OpenApiResponse("401", description = "Unauthorized"),
+      OpenApiResponse("403", description = "Forbidden"),
+      OpenApiResponse("404", description = "User not found"),
+    ],
+  )
   private fun updateUserPrivileges(ctx: Context) {
     val userId = ctx.parseUserId()
     val request = ctx.bodyAsClass<UpdateUserPrivilegesRequest>()
@@ -195,6 +282,26 @@ internal class UserRoutes(
     ctx.status(HttpStatus.NO_CONTENT)
   }
 
+  @OpenApi(
+    path = "/api/v1/users/{userId}/state",
+    methods = [HttpMethod.PATCH],
+    summary = "Update account active state",
+    description = "Requires ADMIN permission.",
+    tags = ["Users"],
+    security = [OpenApiSecurity(name = "SessionHeaderAuth")],
+    pathParams = [OpenApiParam(name = "userId", type = Long::class, required = true)],
+    requestBody = OpenApiRequestBody(
+      required = true,
+      content = [OpenApiContent(from = UpdateAccountStateRequest::class)],
+    ),
+    responses = [
+      OpenApiResponse("204", description = "Account state updated"),
+      OpenApiResponse("400", description = "Invalid request or userId"),
+      OpenApiResponse("401", description = "Unauthorized"),
+      OpenApiResponse("403", description = "Forbidden"),
+      OpenApiResponse("404", description = "User not found"),
+    ],
+  )
   private fun updateAccountState(ctx: Context) {
     val userId = ctx.parseUserId()
     val request = ctx.bodyAsClass<UpdateAccountStateRequest>()
@@ -202,12 +309,44 @@ internal class UserRoutes(
     ctx.status(HttpStatus.NO_CONTENT)
   }
 
+  @OpenApi(
+    path = "/api/v1/users/{userId}",
+    methods = [HttpMethod.DELETE],
+    summary = "Delete user",
+    description = "Requires ADMIN permission.",
+    tags = ["Users"],
+    security = [OpenApiSecurity(name = "SessionHeaderAuth")],
+    pathParams = [OpenApiParam(name = "userId", type = Long::class, required = true)],
+    responses = [
+      OpenApiResponse("204", description = "User deleted"),
+      OpenApiResponse("400", description = "Invalid userId"),
+      OpenApiResponse("401", description = "Unauthorized"),
+      OpenApiResponse("403", description = "Forbidden"),
+      OpenApiResponse("404", description = "User not found"),
+    ],
+  )
   private fun deleteUser(ctx: Context) {
     val userId = ctx.parseUserId()
     userService.deleteUser(userId)
     ctx.status(HttpStatus.NO_CONTENT)
   }
 
+  @OpenApi(
+    path = "/api/v1/users/{userId}/revoke-password",
+    methods = [HttpMethod.POST],
+    summary = "Revoke user password",
+    description = "Requires ADMIN permission.",
+    tags = ["Users"],
+    security = [OpenApiSecurity(name = "SessionHeaderAuth")],
+    pathParams = [OpenApiParam(name = "userId", type = Long::class, required = true)],
+    responses = [
+      OpenApiResponse("200", content = [OpenApiContent(from = RevokePasswordResponse::class)]),
+      OpenApiResponse("400", description = "Invalid userId"),
+      OpenApiResponse("401", description = "Unauthorized"),
+      OpenApiResponse("403", description = "Forbidden"),
+      OpenApiResponse("404", description = "User not found"),
+    ],
+  )
   private fun revokePassword(ctx: Context) {
     val userId = ctx.parseUserId()
     val result: RevokedPasswordResult = userService.revokePassword(userId)

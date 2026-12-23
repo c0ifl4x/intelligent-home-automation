@@ -7,6 +7,12 @@ import io.javalin.apibuilder.EndpointGroup
 import io.javalin.http.Context
 import io.javalin.http.HttpStatus
 import io.javalin.http.bodyAsClass
+import io.javalin.openapi.HttpMethod
+import io.javalin.openapi.OpenApi
+import io.javalin.openapi.OpenApiContent
+import io.javalin.openapi.OpenApiRequestBody
+import io.javalin.openapi.OpenApiResponse
+import io.javalin.openapi.OpenApiSecurity
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
 import pl.miloszgilga.iha.relay.server.http.ATTR_SESSION_ID
 import pl.miloszgilga.iha.relay.server.http.HttpSessionAuth
@@ -137,6 +143,22 @@ internal class AuthRoutes(
     }
   }
 
+  @OpenApi(
+    path = "/api/v1/auth/login",
+    methods = [HttpMethod.POST],
+    summary = "Log in with credentials",
+    tags = ["Auth"],
+    security = [],
+    requestBody = OpenApiRequestBody(
+      required = true,
+      content = [OpenApiContent(from = LoginRequest::class)],
+    ),
+    responses = [
+      OpenApiResponse("200", content = [OpenApiContent(from = LoginResponse::class)]),
+      OpenApiResponse("400", description = "Invalid request body"),
+      OpenApiResponse("401", description = "Invalid credentials"),
+    ],
+  )
   private fun login(ctx: Context) {
     val request = ctx.bodyAsClass<LoginRequest>()
     val (sessionToken, mustChangePassword) = authService.login(
@@ -155,6 +177,16 @@ internal class AuthRoutes(
     )
   }
 
+  @OpenApi(
+    path = "/api/v1/auth/me",
+    methods = [HttpMethod.GET],
+    summary = "Get current session user",
+    tags = ["Auth"],
+    security = [],
+    responses = [
+      OpenApiResponse("200", content = [OpenApiContent(from = CurrentUserResponse::class)]),
+    ],
+  )
   private fun me(ctx: Context) {
     val user = authService.currentUser(
       headerToken = ctx.header(SID_HEADER_NAME),
@@ -170,6 +202,18 @@ internal class AuthRoutes(
     )
   }
 
+  @OpenApi(
+    path = "/api/v1/auth/logout",
+    methods = [HttpMethod.DELETE],
+    summary = "Log out current session",
+    tags = ["Auth"],
+    security = [OpenApiSecurity(name = "SessionHeaderAuth")],
+    responses = [
+      OpenApiResponse("204", description = "Session destroyed"),
+      OpenApiResponse("401", description = "Unauthorized"),
+      OpenApiResponse("404", description = "Session not found"),
+    ],
+  )
   private fun logout(ctx: Context) {
     val sessionId = ctx.attribute<String>(ATTR_SESSION_ID)
     authService.logout(sessionId)
@@ -177,6 +221,17 @@ internal class AuthRoutes(
     ctx.status(HttpStatus.NO_CONTENT)
   }
 
+  @OpenApi(
+    path = "/api/v1/auth/password/status",
+    methods = [HttpMethod.GET],
+    summary = "Get password policy status",
+    tags = ["Auth"],
+    security = [OpenApiSecurity(name = "SessionHeaderAuth")],
+    responses = [
+      OpenApiResponse("200", content = [OpenApiContent(from = PasswordPolicyStatusResponse::class)]),
+      OpenApiResponse("401", description = "Unauthorized"),
+    ],
+  )
   private fun passwordStatus(ctx: Context) {
     val user = ctx.requireAuthenticatedUser()
     ctx.status(HttpStatus.OK)
@@ -187,6 +242,22 @@ internal class AuthRoutes(
     )
   }
 
+  @OpenApi(
+    path = "/api/v1/auth/password",
+    methods = [HttpMethod.POST],
+    summary = "Change current user password",
+    tags = ["Auth"],
+    security = [OpenApiSecurity(name = "SessionHeaderAuth")],
+    requestBody = OpenApiRequestBody(
+      required = true,
+      content = [OpenApiContent(from = ChangePasswordRequest::class)],
+    ),
+    responses = [
+      OpenApiResponse("204", description = "Password updated"),
+      OpenApiResponse("400", description = "Validation error"),
+      OpenApiResponse("401", description = "Unauthorized or invalid current password"),
+    ],
+  )
   private fun changePassword(ctx: Context) {
     val user = ctx.requireAuthenticatedUser()
     val request = ctx.bodyAsClass<ChangePasswordRequest>()
@@ -199,6 +270,22 @@ internal class AuthRoutes(
     ctx.status(HttpStatus.NO_CONTENT)
   }
 
+  @OpenApi(
+    path = "/api/v1/auth/password/keep",
+    methods = [HttpMethod.POST],
+    summary = "Update password check preference",
+    tags = ["Auth"],
+    security = [OpenApiSecurity(name = "SessionHeaderAuth")],
+    requestBody = OpenApiRequestBody(
+      required = true,
+      content = [OpenApiContent(from = KeepPasswordRequest::class)],
+    ),
+    responses = [
+      OpenApiResponse("204", description = "Preference saved"),
+      OpenApiResponse("400", description = "Invalid request body"),
+      OpenApiResponse("401", description = "Unauthorized"),
+    ],
+  )
   private fun keepPassword(ctx: Context) {
     val user = ctx.requireAuthenticatedUser()
     val request = ctx.bodyAsClass<KeepPasswordRequest>()

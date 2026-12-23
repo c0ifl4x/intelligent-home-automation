@@ -6,6 +6,9 @@ import io.javalin.apibuilder.EndpointGroup
 import io.javalin.config.JavalinConfig
 import io.javalin.http.staticfiles.Location
 import io.javalin.json.JsonMapper
+import io.javalin.openapi.OpenApiInfo
+import io.javalin.openapi.plugin.OpenApiPlugin
+import io.javalin.openapi.plugin.swagger.SwaggerPlugin
 import org.eclipse.jetty.util.thread.QueuedThreadPool
 import pl.miloszgilga.iha.relay.server.bootstrap.ComponentLifecycle
 import pl.miloszgilga.iha.relay.server.bootstrap.CriticalException
@@ -38,6 +41,27 @@ private class Jackson3JsonMapper(private val objectMapper: ObjectMapper = jackso
   }
 }
 
+private fun JavalinConfig.configureOpenApiAndSwagger() {
+  registerPlugin(
+    OpenApiPlugin { pluginConfig ->
+      pluginConfig.documentationPath = "/openapi"
+      pluginConfig.withDefinitionConfiguration { _, definition ->
+        definition
+          .openApiVersion("3.1.0")
+          .info { info: OpenApiInfo ->
+            info.title("Relay Server API").version("dev")
+          }
+          .withApiKeyAuth(
+            name = "SessionHeaderAuth",
+            apiKeyName = SID_HEADER_NAME,
+          )
+          .withGlobalSecurity("SessionHeaderAuth")
+      }
+    },
+  )
+  registerPlugin(SwaggerPlugin())
+}
+
 internal fun interface RouteRegistrar {
   fun register(): EndpointGroup
 }
@@ -50,6 +74,7 @@ internal class HttpService(
   private val wsMessageHandlers: Set<WsMessageHandler> = emptySet(),
   private val routes: List<RouteRegistrar> = emptyList(),
   private val spaClasspathDir: String = "webapp",
+  private val enableOpenApi: Boolean = true,
   private val objectMapper: ObjectMapper = jacksonObjectMapper(),
 ) : ComponentLifecycle {
 
@@ -62,6 +87,9 @@ internal class HttpService(
       val wsConfig = buildWsConfig()
       val javalin = Javalin.create { config ->
         configureJsonAndStartup(config)
+        if (enableOpenApi) {
+          config.configureOpenApiAndSwagger()
+        }
         configureJetty(config)
         configureStaticFiles(config)
         exceptionHandlers.register(config)
