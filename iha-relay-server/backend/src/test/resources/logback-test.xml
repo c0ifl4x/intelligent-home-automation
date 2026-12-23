@@ -1,16 +1,5 @@
 <configuration>
-  <property name="LOG_PATTERN"
-            value="%d{yyyy-MM-dd HH:mm:ss.SSS} %highlight(%-5level) %magenta([%15.15thread]) %cyan(%-40.40logger{39}) : %msg%n"/>
+  <logger name="pl.miloszgilga" level="OFF"/>
 
-  <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
-    <encoder>
-      <pattern>${LOG_PATTERN}</pattern>
-    </encoder>
-  </appender>
-
-  <logger name="pl.miloszgilga" level="TRACE"/>
-
-  <root level="INFO">
-    <appender-ref ref="STDOUT"/>
-  </root>
+  <root level="OFF"/>
 </configuration>
