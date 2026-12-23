@@ -47,7 +47,7 @@ internal class HttpSessionAuth(
 
   fun requirePermission(ctx: Context, permission: Permission) {
     val userDetails = requireAuthenticated(ctx)
-    when (permissionManager.hasPermission(userDetails.permissionsMask, permission.name)) {
+    when (permissionManager.hasPermission(userDetails.permissionsMask, permission)) {
       true -> log.debug {
         "Access GRANTED, user: ${userDetails.username} has required permission: ${permission.name}"
       }
