@@ -15,6 +15,7 @@ import pl.miloszgilga.iha.relay.server.http.HttpService
 import pl.miloszgilga.iha.relay.server.http.HttpSessionAuth
 import pl.miloszgilga.iha.relay.server.http.SessionAuthenticator
 import pl.miloszgilga.iha.relay.server.http.route.AuthRoutes
+import pl.miloszgilga.iha.relay.server.http.route.UserRoutes
 import pl.miloszgilga.iha.relay.server.http.ws.DoorbellModeSetHandler
 import pl.miloszgilga.iha.relay.server.http.ws.DoorbellRingHandler
 import pl.miloszgilga.iha.relay.server.http.ws.HeartbeatHandler
@@ -34,6 +35,7 @@ import pl.miloszgilga.iha.relay.server.security.PasswordManager
 import pl.miloszgilga.iha.relay.server.security.Permission
 import pl.miloszgilga.iha.relay.server.security.permissionManagerOf
 import pl.miloszgilga.iha.relay.server.service.AuthServiceImpl
+import pl.miloszgilga.iha.relay.server.service.UserServiceImpl
 
 fun main() {
   SLF4JBridgeHandler.removeHandlersForRootLogger()
@@ -106,6 +108,10 @@ fun main() {
           authService = AuthServiceImpl(passwordManager, userRepository, sessionRepository, sessionAuthenticator),
           sessionAuth = sessionAuth,
         ),
+        UserRoutes(
+          userService = UserServiceImpl(userRepository, permissionManager),
+          sessionAuth = sessionAuth,
+        )
       ),
     ).startManaged()
 

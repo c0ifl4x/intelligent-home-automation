@@ -16,6 +16,7 @@ internal enum class ApiErrorCode {
   PASSWORD_MISMATCH,
   PASSWORD_TOO_WEAK,
   PASSWORD_CHANGE_FAILED,
+  USER_ALREADY_EXISTS,
   ;
 }
 

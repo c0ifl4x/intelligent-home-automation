@@ -1,0 +1,317 @@
+package pl.miloszgilga.iha.relay.server.http.route
+
+import io.javalin.apibuilder.EndpointGroup
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
+import org.junit.jupiter.api.Test
+import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
+import pl.miloszgilga.iha.relay.server.http.BaseHttpIntegrationTest
+import pl.miloszgilga.iha.relay.server.http.RouteRegistrar
+import pl.miloszgilga.iha.relay.server.http.SID_HEADER_NAME
+import pl.miloszgilga.iha.relay.server.http.exception.ApiErrorCode
+import pl.miloszgilga.iha.relay.server.security.Permission
+import pl.miloszgilga.iha.relay.server.service.AuthServiceImpl
+import pl.miloszgilga.iha.relay.server.service.UserServiceImpl
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+
+internal class UserRoutesIntegrationTest : BaseHttpIntegrationTest() {
+  private val adminPassword: String
+    get() = generatedAdminPassword ?: error("Admin password was not generated during setup")
+
+  private val authService by lazy {
+    AuthServiceImpl(
+      passwordManager = passwordManager,
+      userRepository = userRepository,
+      sessionRepository = sessionRepository,
+      authenticator = authenticator,
+    )
+  }
+
+  private val userService by lazy {
+    UserServiceImpl(
+      userRepository = userRepository,
+      permissionManager = permissionManager,
+    )
+  }
+
+  override fun seedFixtures() {
+    userRepository.seedUser(
+      details = UserDetails(
+        id = 1L,
+        username = "admin",
+        isActive = true,
+        permissionsMask = Permission.ADMIN.bit,
+        isSystemAccount = true,
+      ),
+      rawPassword = "secret",
+      hasDefaultPassword = true,
+    )
+  }
+
+  override fun createRoutes(): RouteRegistrar = RouteRegistrar {
+    EndpointGroup {
+      AuthRoutes(authService, sessionAuth).register().addEndpoints()
+      UserRoutes(userService, sessionAuth).register().addEndpoints()
+    }
+  }
+
+  @Test
+  fun `list users returns seeded admin and permission summary`() {
+    // given
+    val sessionId = loginAsAdmin()
+
+    // when
+    val response = client.send(
+      getRequest("/api/v1/users", sessionId),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+
+    // then
+    response.statusCode() shouldBe 200
+    response.body() shouldContain """"username":"admin""""
+    response.body() shouldContain """"permissions":"""
+  }
+
+  @Test
+  fun `create user with generated password returns 201 and allows login`() {
+    // given
+    val sessionId = loginAsAdmin()
+
+    // when
+    val createResponse = client.send(
+      postJson(
+        path = "/api/v1/users",
+        body = mapOf(
+          "username" to "operator1",
+          "isActive" to true,
+          "privileges" to listOf("ENV_STATUS_VIEWER"),
+        ),
+        sessionId = sessionId,
+      ),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+
+    // then
+    createResponse.statusCode() shouldBe 201
+    createResponse.body() shouldContain """"username":"operator1""""
+    createResponse.body() shouldNotContain """"generatedPassword":null"""
+
+    val generatedPassword = extractJsonField(createResponse.body(), "generatedPassword")
+    val userId = extractId(createResponse.body())
+
+    val loginResponse = client.send(
+      postJson(
+        path = "/api/v1/auth/login",
+        body = mapOf(
+          "username" to "operator1",
+          "password" to generatedPassword,
+        ),
+      ),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+    loginResponse.statusCode() shouldBe 200
+    userRepository.getUserDetails(userId)?.username shouldBe "operator1"
+  }
+
+  @Test
+  fun `create user rejects duplicate username with 409`() {
+    // given
+    val sessionId = loginAsAdmin()
+
+    // when
+    val response = client.send(
+      postJson(
+        path = "/api/v1/users",
+        body = mapOf(
+          "username" to "admin",
+          "password" to "StrongPass123",
+        ),
+        sessionId = sessionId,
+      ),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+
+    // then
+    response.statusCode() shouldBe 409
+    response.body() shouldContain ApiErrorCode.USER_ALREADY_EXISTS.name
+  }
+
+  @Test
+  fun `update privileges, account state, revoke password and delete non system user`() {
+    // given
+    val sessionId = loginAsAdmin()
+    val createdId = createUser("viewer1", "InitialPass123", sessionId)
+
+    // when - update privileges
+    val privilegesResponse = client.send(
+      putJson(
+        path = "/api/v1/users/$createdId/privileges",
+        body = mapOf("privileges" to listOf("ENV_STATUS_VIEWER")),
+        sessionId = sessionId,
+      ),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+    privilegesResponse.statusCode() shouldBe 204
+
+    // when - deactivate account
+    val stateResponse = client.send(
+      patchJson(
+        path = "/api/v1/users/$createdId/state",
+        body = mapOf("isActive" to false),
+        sessionId = sessionId,
+      ),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+    stateResponse.statusCode() shouldBe 204
+    userRepository.getUserDetails(createdId)?.isActive shouldBe false
+
+    // when - revoke password
+    val revokeResponse = client.send(
+      postJson(
+        path = "/api/v1/users/$createdId/revoke-password",
+        body = emptyMap<String, Any>(),
+        sessionId = sessionId,
+      ),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+    revokeResponse.statusCode() shouldBe 200
+    revokeResponse.body() shouldContain """"mustChangePassword":true"""
+    userRepository.userHasDefaultPassword("viewer1") shouldBe true
+
+    // when - delete user
+    val deleteResponse = client.send(
+      HttpRequest.newBuilder()
+        .uri(uri("/api/v1/users/$createdId"))
+        .header(SID_HEADER_NAME, sessionId)
+        .DELETE()
+        .build(),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+    deleteResponse.statusCode() shouldBe 204
+    userRepository.getUserDetails(createdId) shouldBe null
+  }
+
+  @Test
+  fun `deleting system account returns 403`() {
+    // given
+    val sessionId = loginAsAdmin()
+
+    // when
+    val response = client.send(
+      HttpRequest.newBuilder()
+        .uri(uri("/api/v1/users/1"))
+        .header(SID_HEADER_NAME, sessionId)
+        .DELETE()
+        .build(),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+    // then
+    response.statusCode() shouldBe 403
+    userRepository.getUserDetails(1L)?.username shouldBe "admin"
+  }
+
+  @Test
+  fun `invalid userId returns 400`() {
+    // given
+    val sessionId = loginAsAdmin()
+
+    // when
+    val response = client.send(
+      getRequest("/api/v1/users/abc/privileges", sessionId),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+    // then
+    response.statusCode() shouldBe 400
+    response.body() shouldContain "must_be_positive_long"
+  }
+
+  @Test
+  fun `users endpoints reject unauthenticated requests with 401`() {
+    // when
+    val response = client.send(
+      HttpRequest.newBuilder()
+        .uri(uri("/api/v1/users"))
+        .GET()
+        .build(),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+    // then
+    response.statusCode() shouldBe 401
+    response.body() shouldContain ApiErrorCode.SESSION_INVALID.name
+  }
+
+  private fun loginAsAdmin(): String {
+    val response = client.send(
+      postJson(
+        path = "/api/v1/auth/login",
+        body = mapOf(
+          "username" to "admin",
+          "password" to adminPassword,
+        ),
+      ),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+    response.statusCode() shouldBe 200
+    return extractSessionId(response.body())
+  }
+
+  private fun createUser(username: String, password: String, sessionId: String): Long {
+    val response = client.send(
+      postJson(
+        path = "/api/v1/users",
+        body = mapOf(
+          "username" to username,
+          "password" to password,
+          "isActive" to true,
+        ),
+        sessionId = sessionId,
+      ),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+    response.statusCode() shouldBe 201
+    return extractId(response.body())
+  }
+
+  private fun getRequest(path: String, sessionId: String): HttpRequest =
+    HttpRequest.newBuilder()
+      .uri(uri(path))
+      .header(SID_HEADER_NAME, sessionId)
+      .GET()
+      .build()
+
+  private fun postJson(path: String, body: Any, sessionId: String? = null): HttpRequest =
+    jsonRequest("POST", path, body, sessionId)
+
+  private fun putJson(path: String, body: Any, sessionId: String? = null): HttpRequest =
+    jsonRequest("PUT", path, body, sessionId)
+
+  private fun patchJson(path: String, body: Any, sessionId: String? = null): HttpRequest =
+    jsonRequest("PATCH", path, body, sessionId)
+
+  private fun jsonRequest(method: String, path: String, body: Any, sessionId: String?): HttpRequest {
+    val json = when (body) {
+      is String -> body
+      else -> jsonMapper.writeValueAsString(body)
+    }
+    return HttpRequest.newBuilder()
+      .uri(uri(path))
+      .header("Content-Type", "application/json")
+      .apply {
+        if (sessionId != null) {
+          header(SID_HEADER_NAME, sessionId)
+        }
+      }
+      .method(method, HttpRequest.BodyPublishers.ofString(json))
+      .build()
+  }
+
+  private fun extractJsonField(body: String, field: String): String =
+    Regex(""""$field"\s*:\s*"([^"]+)"""").find(body)?.groupValues?.get(1)
+      ?: error("Missing $field in response: $body")
+
+  private fun extractId(body: String): Long =
+    Regex(""""id"\s*:\s*(\d+)""").find(body)?.groupValues?.get(1)?.toLong()
+      ?: error("Missing numeric id in response: $body")
+}

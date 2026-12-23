@@ -1,0 +1,239 @@
+package pl.miloszgilga.iha.relay.server.http.route
+
+import io.javalin.apibuilder.ApiBuilder.path
+import io.javalin.apibuilder.EndpointGroup
+import io.javalin.http.Context
+import io.javalin.http.HttpStatus
+import io.javalin.http.bodyAsClass
+import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
+import pl.miloszgilga.iha.relay.server.http.HttpSessionAuth
+import pl.miloszgilga.iha.relay.server.http.RouteRegistrar
+import pl.miloszgilga.iha.relay.server.http.Validatable
+import pl.miloszgilga.iha.relay.server.http.exception.ApiErrorCode
+import pl.miloszgilga.iha.relay.server.http.exception.BadRequestApiException
+import pl.miloszgilga.iha.relay.server.http.protectedDelete
+import pl.miloszgilga.iha.relay.server.http.protectedGet
+import pl.miloszgilga.iha.relay.server.http.protectedPatch
+import pl.miloszgilga.iha.relay.server.http.protectedPost
+import pl.miloszgilga.iha.relay.server.http.protectedPut
+import pl.miloszgilga.iha.relay.server.http.validate
+import pl.miloszgilga.iha.relay.server.security.Permission
+import pl.miloszgilga.iha.relay.server.security.isValidPassword
+import pl.miloszgilga.iha.relay.server.security.isValidUsername
+import pl.miloszgilga.iha.relay.server.service.CreatedUserResult
+import pl.miloszgilga.iha.relay.server.service.RevokedPasswordResult
+import pl.miloszgilga.iha.relay.server.service.UserService
+
+internal data class PermissionSummaryDto(
+  val name: String,
+  val bitmask: String,
+  val bit: Long,
+  val isAdmin: Boolean,
+  val usersCount: Int,
+)
+
+internal data class UserSummaryDto(
+  val id: Long,
+  val username: String,
+  val isActive: Boolean,
+  val permissionsMask: Long,
+  val isSystemAccount: Boolean,
+)
+
+internal data class UsersListResponse(
+  val users: List<UserSummaryDto>,
+  val permissions: List<PermissionSummaryDto>,
+)
+
+internal data class PermissionOptionDto(
+  val name: String,
+  val bitmask: String,
+  val bit: Long,
+  val isAdmin: Boolean,
+  val enabled: Boolean,
+)
+
+internal data class UserPrivilegesResponse(
+  val user: UserSummaryDto,
+  val permissions: List<PermissionOptionDto>,
+)
+
+internal data class CreateUserRequest(
+  val username: String?,
+  val password: String? = null,
+  val isActive: Boolean = true,
+  val privileges: List<String> = emptyList(),
+) : Validatable {
+  override fun validate() {
+    validate {
+      rule(
+        selector = { it.username },
+        code = ApiErrorCode.INVALID_BODY,
+        details = mapOf("field" to "username", "reason" to "required"),
+        predicate = { !it.isNullOrBlank() },
+      )
+      rule(
+        selector = { it.username },
+        code = ApiErrorCode.INVALID_BODY,
+        details = mapOf("field" to "username", "pattern" to "3-20 lowercase alphanumeric"),
+        predicate = { it == null || it.isValidUsername() },
+      )
+      rule(
+        selector = { it.password },
+        code = ApiErrorCode.PASSWORD_TOO_WEAK,
+        details = mapOf("field" to "password", "minLength" to "8", "maxLength" to "40"),
+        predicate = { it.isNullOrBlank() || it.isValidPassword() },
+      )
+    }
+  }
+}
+
+internal data class CreateUserResponse(
+  val id: Long,
+  val username: String,
+  val isActive: Boolean,
+  val permissionsMask: Long,
+  val generatedPassword: String?,
+)
+
+internal data class UpdateUserPrivilegesRequest(
+  val privileges: List<String> = emptyList(),
+)
+
+internal data class UpdateAccountStateRequest(
+  val isActive: Boolean,
+)
+
+internal data class RevokePasswordResponse(
+  val userId: Long,
+  val username: String,
+  val generatedPassword: String,
+  val mustChangePassword: Boolean,
+)
+
+internal class UserRoutes(
+  private val userService: UserService,
+  private val sessionAuth: HttpSessionAuth,
+) : RouteRegistrar {
+
+  override fun register(): EndpointGroup = EndpointGroup {
+    path("/api/v1/users") {
+      protectedGet("", sessionAuth, Permission.ADMIN, handler = ::listUsers)
+      protectedGet("/permissions", sessionAuth, Permission.ADMIN, handler = ::listPermissionOptions)
+      protectedPost("", sessionAuth, Permission.ADMIN, handler = ::createUser)
+      path("/{userId}") {
+        protectedGet("/privileges", sessionAuth, Permission.ADMIN, handler = ::getUserPrivileges)
+        protectedPut("/privileges", sessionAuth, Permission.ADMIN, handler = ::updateUserPrivileges)
+        protectedPatch("/state", sessionAuth, Permission.ADMIN, handler = ::updateAccountState)
+        protectedDelete("", sessionAuth, Permission.ADMIN, handler = ::deleteUser)
+        protectedPost("/revoke-password", sessionAuth, Permission.ADMIN, handler = ::revokePassword)
+      }
+    }
+  }
+
+  private fun listUsers(ctx: Context) {
+    val (users, permissions) = userService.getUsersOverview()
+    ctx.status(HttpStatus.OK)
+    ctx.json(
+      UsersListResponse(
+        users = users.map { it.toDto() },
+        permissions = permissions.map {
+          PermissionSummaryDto(
+            name = it.name,
+            bitmask = it.bitmask,
+            bit = it.bit,
+            isAdmin = it.isAdmin,
+            usersCount = it.usersCount,
+          )
+        },
+      ),
+    )
+  }
+
+  private fun listPermissionOptions(ctx: Context) {
+    val options = userService.getPermissionOptions()
+    ctx.status(HttpStatus.OK)
+    ctx.json(options)
+  }
+
+  private fun createUser(ctx: Context) {
+    val request = ctx.bodyAsClass<CreateUserRequest>()
+    val result: CreatedUserResult = userService.createUser(
+      username = requireNotNull(request.username),
+      password = request.password,
+      isActive = request.isActive,
+      privileges = request.privileges,
+    )
+    ctx.status(HttpStatus.CREATED)
+    ctx.json(
+      CreateUserResponse(
+        id = result.user.id,
+        username = result.user.username,
+        isActive = result.user.isActive,
+        permissionsMask = result.user.permissionsMask,
+        generatedPassword = result.generatedPassword,
+      ),
+    )
+  }
+
+  private fun getUserPrivileges(ctx: Context) {
+    val userId = ctx.parseUserId()
+    val (user, permissions) = userService.getUserPrivileges(userId)
+    ctx.status(HttpStatus.OK)
+    ctx.json(
+      UserPrivilegesResponse(
+        user = user.toDto(),
+        permissions = permissions,
+      ),
+    )
+  }
+
+  private fun updateUserPrivileges(ctx: Context) {
+    val userId = ctx.parseUserId()
+    val request = ctx.bodyAsClass<UpdateUserPrivilegesRequest>()
+    userService.updateUserPrivileges(userId, request.privileges)
+    ctx.status(HttpStatus.NO_CONTENT)
+  }
+
+  private fun updateAccountState(ctx: Context) {
+    val userId = ctx.parseUserId()
+    val request = ctx.bodyAsClass<UpdateAccountStateRequest>()
+    userService.updateAccountState(userId, request.isActive)
+    ctx.status(HttpStatus.NO_CONTENT)
+  }
+
+  private fun deleteUser(ctx: Context) {
+    val userId = ctx.parseUserId()
+    userService.deleteUser(userId)
+    ctx.status(HttpStatus.NO_CONTENT)
+  }
+
+  private fun revokePassword(ctx: Context) {
+    val userId = ctx.parseUserId()
+    val result: RevokedPasswordResult = userService.revokePassword(userId)
+    ctx.status(HttpStatus.OK)
+    ctx.json(
+      RevokePasswordResponse(
+        userId = result.userId,
+        username = result.username,
+        generatedPassword = result.generatedPassword,
+        mustChangePassword = true,
+      ),
+    )
+  }
+
+  private fun Context.parseUserId(): Long =
+    pathParam("userId").toLongOrNull()?.takeIf { it > 0 }
+      ?: throw BadRequestApiException(
+        code = ApiErrorCode.INVALID_BODY,
+        details = mapOf("field" to "userId", "reason" to "must_be_positive_long"),
+      )
+}
+
+private fun UserDetails.toDto(): UserSummaryDto = UserSummaryDto(
+  id = id,
+  username = username,
+  isActive = isActive,
+  permissionsMask = permissionsMask,
+  isSystemAccount = isSystemAccount,
+)
