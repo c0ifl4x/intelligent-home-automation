@@ -125,15 +125,15 @@ internal class UserRoutes(
 
   override fun register(): EndpointGroup = EndpointGroup {
     path("/api/v1/users") {
-      protectedGet("", sessionAuth, Permission.ADMIN, handler = ::listUsers)
-      protectedGet("/permissions", sessionAuth, Permission.ADMIN, handler = ::listPermissionOptions)
-      protectedPost("", sessionAuth, Permission.ADMIN, handler = ::createUser)
+      protectedGet("", sessionAuth, Permission.MANAGE_USERS, handler = ::listUsers)
+      protectedGet("/permissions", sessionAuth, Permission.MANAGE_USERS, handler = ::listPermissionOptions)
+      protectedPost("", sessionAuth, Permission.MANAGE_USERS, handler = ::createUser)
       path("/{userId}") {
-        protectedGet("/privileges", sessionAuth, Permission.ADMIN, handler = ::getUserPrivileges)
-        protectedPut("/privileges", sessionAuth, Permission.ADMIN, handler = ::updateUserPrivileges)
-        protectedPatch("/state", sessionAuth, Permission.ADMIN, handler = ::updateAccountState)
-        protectedDelete("", sessionAuth, Permission.ADMIN, handler = ::deleteUser)
-        protectedPost("/revoke-password", sessionAuth, Permission.ADMIN, handler = ::revokePassword)
+        protectedGet("/privileges", sessionAuth, Permission.MANAGE_USERS, handler = ::getUserPrivileges)
+        protectedPut("/privileges", sessionAuth, Permission.MANAGE_USERS, handler = ::updateUserPrivileges)
+        protectedPatch("/state", sessionAuth, Permission.MANAGE_USERS, handler = ::updateAccountState)
+        protectedDelete("", sessionAuth, Permission.MANAGE_USERS, handler = ::deleteUser)
+        protectedPost("/revoke-password", sessionAuth, Permission.MANAGE_USERS, handler = ::revokePassword)
       }
     }
   }
@@ -142,7 +142,7 @@ internal class UserRoutes(
     path = "/api/v1/users",
     methods = [HttpMethod.GET],
     summary = "List users and permission summary",
-    description = "Requires ADMIN permission.",
+    description = "Requires MANAGE_USERS permission.",
     tags = ["Users"],
     security = [OpenApiSecurity(name = "SessionHeaderAuth")],
     responses = [
@@ -174,7 +174,7 @@ internal class UserRoutes(
     path = "/api/v1/users/permissions",
     methods = [HttpMethod.GET],
     summary = "List available permission options",
-    description = "Requires ADMIN permission.",
+    description = "Requires MANAGE_USERS permission.",
     tags = ["Users"],
     security = [OpenApiSecurity(name = "SessionHeaderAuth")],
     responses = [
@@ -193,7 +193,7 @@ internal class UserRoutes(
     path = "/api/v1/users",
     methods = [HttpMethod.POST],
     summary = "Create user",
-    description = "Requires ADMIN permission.",
+    description = "Requires MANAGE_USERS permission.",
     tags = ["Users"],
     security = [OpenApiSecurity(name = "SessionHeaderAuth")],
     requestBody = OpenApiRequestBody(
@@ -231,7 +231,7 @@ internal class UserRoutes(
     path = "/api/v1/users/{userId}/privileges",
     methods = [HttpMethod.GET],
     summary = "Get user privileges",
-    description = "Requires ADMIN permission.",
+    description = "Requires MANAGE_USERS permission.",
     tags = ["Users"],
     security = [OpenApiSecurity(name = "SessionHeaderAuth")],
     pathParams = [OpenApiParam(name = "userId", type = Long::class, required = true)],
@@ -259,7 +259,7 @@ internal class UserRoutes(
     path = "/api/v1/users/{userId}/privileges",
     methods = [HttpMethod.PUT],
     summary = "Update user privileges",
-    description = "Requires ADMIN permission.",
+    description = "Requires MANAGE_USERS permission.",
     tags = ["Users"],
     security = [OpenApiSecurity(name = "SessionHeaderAuth")],
     pathParams = [OpenApiParam(name = "userId", type = Long::class, required = true)],
@@ -286,7 +286,7 @@ internal class UserRoutes(
     path = "/api/v1/users/{userId}/state",
     methods = [HttpMethod.PATCH],
     summary = "Update account active state",
-    description = "Requires ADMIN permission.",
+    description = "Requires MANAGE_USERS permission.",
     tags = ["Users"],
     security = [OpenApiSecurity(name = "SessionHeaderAuth")],
     pathParams = [OpenApiParam(name = "userId", type = Long::class, required = true)],
@@ -313,7 +313,7 @@ internal class UserRoutes(
     path = "/api/v1/users/{userId}",
     methods = [HttpMethod.DELETE],
     summary = "Delete user",
-    description = "Requires ADMIN permission.",
+    description = "Requires MANAGE_USERS permission.",
     tags = ["Users"],
     security = [OpenApiSecurity(name = "SessionHeaderAuth")],
     pathParams = [OpenApiParam(name = "userId", type = Long::class, required = true)],
@@ -335,7 +335,7 @@ internal class UserRoutes(
     path = "/api/v1/users/{userId}/revoke-password",
     methods = [HttpMethod.POST],
     summary = "Revoke user password",
-    description = "Requires ADMIN permission.",
+    description = "Requires MANAGE_USERS permission.",
     tags = ["Users"],
     security = [OpenApiSecurity(name = "SessionHeaderAuth")],
     pathParams = [OpenApiParam(name = "userId", type = Long::class, required = true)],
