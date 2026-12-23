@@ -10,6 +10,7 @@ internal enum class ApiErrorCode {
   SESSION_CREATE_FAILED,
   SESSION_DESTROY_FAILED,
   FORBIDDEN,
+  CONFLICT,
   INVALID_BODY,
   INTERNAL_ERROR,
   PASSWORD_MISMATCH,
@@ -49,6 +50,11 @@ internal class NotFoundApiException(
   code: ApiErrorCode = ApiErrorCode.SESSION_NOT_FOUND,
   details: Map<String, String> = emptyMap(),
 ) : ApiHttpException(HttpStatus.NOT_FOUND, code, details)
+
+internal class ConflictApiException(
+  code: ApiErrorCode = ApiErrorCode.CONFLICT,
+  details: Map<String, String> = emptyMap(),
+) : ApiHttpException(HttpStatus.CONFLICT, code, details)
 
 internal class InternalServerErrorApiException(
   code: ApiErrorCode = ApiErrorCode.INTERNAL_ERROR,
