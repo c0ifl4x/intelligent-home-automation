@@ -11,6 +11,7 @@ iha-*firmware/**/sdkconfig.old
 iha-*server/backend/build/
 iha-*server/backend/data/
 iha-*server/backend/db/
+iha-*server/backend/secrets/
 
 iha-*-server/ui/.svelte-kit
 iha-*-server/ui/node_modules

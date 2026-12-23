@@ -46,6 +46,7 @@ internal abstract class BaseHttpIntegrationTest {
     sessionRepository = InMemorySessionRepository(userRepository)
     passwordManager = PasswordManager(
       userRepository = userRepository,
+      persistCredentials = false,
       onPasswordGenerated = { _, rawPassword -> generatedAdminPassword = rawPassword },
     )
 
