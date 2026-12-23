@@ -49,12 +49,12 @@ internal class HttpSessionAuth(
     val userDetails = requireAuthenticated(ctx)
     when (permissionManager.hasPermission(userDetails.permissionsMask, permission.name)) {
       true -> log.debug {
-        "Access GRANTED, user '${userDetails.username}' has required permission: '${permission.name}'"
+        "Access GRANTED, user: ${userDetails.username} has required permission: ${permission.name}"
       }
 
       false -> {
         log.warn {
-          "Access DENIED, user '${userDetails.username}' missing permission: '${permission.name}' " +
+          "Access DENIED, user: ${userDetails.username} missing permission: ${permission.name} " +
             "(current mask: ${userDetails.permissionsMask})"
         }
         throw ForbiddenApiException(
