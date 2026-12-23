@@ -22,9 +22,8 @@ import pl.miloszgilga.iha.relay.server.http.protectedPost
 import pl.miloszgilga.iha.relay.server.http.requireAuthenticatedUser
 import pl.miloszgilga.iha.relay.server.http.setSessionCookie
 import pl.miloszgilga.iha.relay.server.http.validate
+import pl.miloszgilga.iha.relay.server.security.isValidPassword
 import pl.miloszgilga.iha.relay.server.service.AuthService
-
-private val PASSWORD_REGEX = Regex("""^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,40}$""")
 
 internal data class LoginRequest(
   val username: String?,
@@ -96,7 +95,7 @@ internal data class ChangePasswordRequest(
         selector = { it.newPassword },
         code = ApiErrorCode.PASSWORD_TOO_WEAK,
         details = mapOf("field" to "newPassword", "minLength" to "8", "maxLength" to "40"),
-        predicate = { it != null && PASSWORD_REGEX.matches(it) },
+        predicate = { it != null && it.isValidPassword() },
       )
       crossRule(
         code = ApiErrorCode.PASSWORD_MISMATCH,

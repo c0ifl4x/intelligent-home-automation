@@ -12,8 +12,8 @@ private val ALL_CHARS = buildList {
   addAll(DIGIT_CHARS)
 }
 
-internal val USERNAME_REGEX = Regex("^[a-z0-9]{3,20}$")
-internal val PASSWORD_REGEX = Regex("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{8,40}$")
+private val USERNAME_REGEX = Regex("^[a-z0-9]{3,20}$")
+private val PASSWORD_REGEX = Regex("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{8,40}$")
 
 private val secureRandom = SecureRandom().asKotlinRandom()
 
