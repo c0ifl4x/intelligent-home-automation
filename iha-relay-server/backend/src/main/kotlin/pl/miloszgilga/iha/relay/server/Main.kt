@@ -15,6 +15,8 @@ import pl.miloszgilga.iha.relay.server.http.HttpService
 import pl.miloszgilga.iha.relay.server.http.HttpSessionAuth
 import pl.miloszgilga.iha.relay.server.http.SessionAuthenticator
 import pl.miloszgilga.iha.relay.server.http.route.AuthRoutes
+import pl.miloszgilga.iha.relay.server.http.route.DashboardRoutes
+import pl.miloszgilga.iha.relay.server.http.route.ServerInfoRoutes
 import pl.miloszgilga.iha.relay.server.http.route.UserRoutes
 import pl.miloszgilga.iha.relay.server.http.ws.DoorbellModeSetHandler
 import pl.miloszgilga.iha.relay.server.http.ws.DoorbellRingHandler
@@ -104,6 +106,11 @@ fun main() {
         HeartbeatHandler(wsSessionRegistry),
       ),
       routes = listOf(
+        DashboardRoutes(
+          mdnsServiceName = "HomeAutomationRelayMqttBroker",
+          sessionAuth = sessionAuth,
+        ),
+        ServerInfoRoutes(),
         AuthRoutes(
           authService = AuthServiceImpl(passwordManager, userRepository, sessionRepository, sessionAuthenticator),
           sessionAuth = sessionAuth,
