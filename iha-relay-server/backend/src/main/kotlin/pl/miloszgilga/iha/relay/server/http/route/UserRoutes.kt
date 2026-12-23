@@ -360,14 +360,13 @@ internal class UserRoutes(
       ),
     )
   }
-
-  private fun Context.parseUserId(): Long =
-    pathParam("userId").toLongOrNull()?.takeIf { it > 0 }
-      ?: throw BadRequestApiException(
-        code = ApiErrorCode.INVALID_BODY,
-        details = mapOf("field" to "userId", "reason" to "must_be_positive_long"),
-      )
 }
+
+private fun Context.parseUserId(): Long =
+  pathParam("userId").toLongOrNull()?.takeIf { it > 0 } ?: throw BadRequestApiException(
+    code = ApiErrorCode.INVALID_BODY,
+    details = mapOf("field" to "userId", "reason" to "must_be_positive_long"),
+  )
 
 private fun UserDetails.toDto(): UserSummaryDto = UserSummaryDto(
   id = id,
