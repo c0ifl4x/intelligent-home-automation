@@ -119,6 +119,7 @@ internal class AuthServiceImpl(
     if (!updated) {
       throw InternalServerErrorApiException(ApiErrorCode.PASSWORD_CHANGE_FAILED)
     }
+    passwordManager.onPasswordChanged(username)
   }
 
   override fun keepPassword(userId: Long, doNotCheck: Boolean) {
