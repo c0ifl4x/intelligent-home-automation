@@ -22,6 +22,8 @@ internal interface UserRepository {
 
   fun getUserDetails(userId: Long): UserDetails?
 
+  fun getUserDetails(username: String): UserDetails?
+
   fun getUserPasswordHash(username: String): String?
 
   fun getUserId(username: String): Long?
@@ -57,6 +59,13 @@ internal interface UserSqlObject {
 
   @SqlQuery("SELECT id, username, is_active, permissions_mask, is_system_account FROM _users WHERE id = :userId")
   fun getUserDetails(userId: Long): UserDetails?
+
+  @SqlQuery(
+    """
+    SELECT id, username, is_active, permissions_mask, is_system_account FROM _users WHERE username = :username
+    """
+  )
+  fun getUserDetails(username: String): UserDetails?
 
   @SqlQuery("SELECT password FROM _users WHERE username = :username")
   fun getUserPasswordHash(username: String): String?
@@ -122,6 +131,11 @@ internal class JdbiUserRepository(
     errorMessage = { "Unable to get user details with id: $userId" },
     onFoundLog = { "Found user details with id: $userId" },
   ) { getUserDetails(userId) }
+
+  override fun getUserDetails(username: String): UserDetails? = queryOrNull(
+    errorMessage = { "Unable to get user details with iusername: $username" },
+    onFoundLog = { "Found user details with username: $username" },
+  ) { getUserDetails(username) }
 
   override fun getUserPasswordHash(username: String): String? = queryOrNull(
     errorMessage = { "Unable to get password hash from user with username: $username" },
