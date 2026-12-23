@@ -17,6 +17,9 @@ import pl.miloszgilga.iha.relay.server.security.hashPassword
 
 private val log = KotlinLogging.logger {}
 
+private val permissionSummaryByBit = compareBy<PermissionSummary> { it.bit }.thenBy { it.name }
+private val permissionOptionByBit = compareBy<PermissionOptionDto> { it.bit }.thenBy { it.name }
+
 internal data class PermissionSummary(
   val name: String,
   val bitmask: String,
@@ -82,7 +85,7 @@ internal class UserServiceImpl(
           usersCount = permissionManager.countEntitiesWithPermission(users, permission),
         )
       }
-      .sortedBy { it.name }
+      .sortedWith(permissionSummaryByBit)
     return UsersOverviewResult(users = users, permissions = permissions)
   }
 
@@ -184,8 +187,8 @@ internal class UserServiceImpl(
     }
   }
 
-  private fun parsePermissions(isEnabled: (Permission) -> Boolean): List<PermissionOptionDto> =
-    Permission.entries.map { permission ->
+  private fun parsePermissions(isEnabled: (Permission) -> Boolean): List<PermissionOptionDto> = Permission.entries
+    .map { permission ->
       PermissionOptionDto(
         name = permission.name,
         bitmask = permissionManager.formatBitmaskString(permission),
@@ -194,4 +197,5 @@ internal class UserServiceImpl(
         enabled = isEnabled(permission),
       )
     }
+    .sortedWith(permissionOptionByBit)
 }

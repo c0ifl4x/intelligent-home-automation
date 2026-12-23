@@ -54,7 +54,7 @@ internal interface UserRepository {
 }
 
 internal interface UserSqlObject {
-  @SqlQuery("SELECT id, username, is_active, permissions_mask, is_system_account FROM _users")
+  @SqlQuery("SELECT id, username, is_active, permissions_mask, is_system_account FROM _users ORDER BY id ASC")
   fun getUsers(): List<UserDetails>
 
   @SqlQuery("SELECT id, username, is_active, permissions_mask, is_system_account FROM _users WHERE id = :userId")
