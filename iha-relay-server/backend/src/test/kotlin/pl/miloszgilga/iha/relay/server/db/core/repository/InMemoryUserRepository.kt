@@ -21,6 +21,8 @@ internal class InMemoryUserRepository : UserRepository {
 
   override fun getUserDetails(userId: Long): UserDetails? = byId[userId]
 
+  override fun getUserDetails(username: String): UserDetails? = byId.values.firstOrNull { it.username == username }
+
   override fun getUserPasswordHash(username: String): String? = hashes[username]
 
   override fun getUserId(username: String): Long? = byId.values.firstOrNull { it.username == username }?.id
