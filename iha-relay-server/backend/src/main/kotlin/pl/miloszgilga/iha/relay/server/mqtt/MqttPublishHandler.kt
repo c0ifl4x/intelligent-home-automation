@@ -106,7 +106,7 @@ internal class MqttPublishHandler(
       else -> log.warn { "Payload for topic $topic from $deviceMac is not a JSON Object, received: $payload" }
     }
   } catch (ex: JacksonException) {
-    log.warn(ex) { "Invalid JSON syntax for topic $topic from $deviceMac, payload: '$payload'" }
+    log.warn(ex) { "Invalid JSON syntax for topic $topic from $deviceMac, payload: $payload" }
   }
 
   private fun safeInvokeHandler(handler: MqttMessageHandler, ctx: MqttMessageContext) = try {

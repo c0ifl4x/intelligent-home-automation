@@ -13,11 +13,11 @@ internal interface MqttConnectionCallback {
 
 internal class MqttConnectionHandler : MqttConnectionCallback {
   override fun onConnected(clientId: String, username: String) {
-    log.info { "Client CONNECTED, ID: '$clientId', username: '$username'" }
+    log.info { "Client CONNECTED, ID: $clientId, username: $username" }
   }
 
   override fun onDisconnected(clientId: String, wasLost: Boolean): Unit = when (wasLost) {
-    true -> Level.WARN to "Client CONNECTION LOST (timeout/error), ID: '$clientId'"
-    false -> Level.INFO to "Client DISCONNECTED (gracefully), ID: '$clientId'"
+    true -> Level.WARN to "Client CONNECTION LOST (timeout/error), ID: $clientId"
+    false -> Level.INFO to "Client DISCONNECTED (gracefully), ID: $clientId"
   }.let { (logLevel, msg) -> log.at(logLevel) { message = msg } }
 }

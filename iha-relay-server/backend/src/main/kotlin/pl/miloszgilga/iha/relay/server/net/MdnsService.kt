@@ -59,7 +59,7 @@ internal class MdnsService(
 
   private fun createServiceUri(definition: MdnsServiceDefinition, ipv4Addresses: Array<Inet4Address>): String =
     when (val primaryAddress = ipv4Addresses.firstOrNull()) {
-      null -> throw IOException("No IPv4 addresses were resolved for service '${definition.name}'")
+      null -> throw IOException("No IPv4 addresses were resolved for service: ${definition.name}")
       else -> "${definition.scheme}://${primaryAddress.hostAddress}:${definition.port}"
     }
 }

@@ -9,17 +9,17 @@ private val log = KotlinLogging.logger {}
 internal abstract class MqttAuthenticator : IAuthenticator {
   final override fun checkValid(clientId: String?, username: String?, password: ByteArray?): Boolean {
     val user = username ?: run {
-      log.warn { "Rejected connection for client '$clientId': missing username" }
+      log.warn { "Rejected connection for client: $clientId, missing username" }
       return false
     }
     val pass = password ?: run {
-      log.warn { "Rejected connection for client '$clientId': missing password" }
+      log.warn { "Rejected connection for client: $clientId, missing password" }
       return false
     }
     val success = authenticate(user, pass)
     pass.fill(0)
     if (success) {
-      log.debug { "Authentication successful for client '$clientId'" }
+      log.debug { "Authentication successful for client: $clientId" }
     }
     return success
   }

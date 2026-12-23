@@ -41,23 +41,23 @@ internal object NetworkProvider {
     val lowerDisplayName = displayName.lowercase()
     return when {
       !isUp -> false.also {
-        log.trace { "Skipping interface '$lowerName' - it is down" }
+        log.trace { "Skipping interface: $lowerName - it is down" }
       }
 
       isLoopback -> false.also {
-        log.trace { "Skipping interface '$lowerName' - it is a loopback" }
+        log.trace { "Skipping interface: $lowerName - it is a loopback" }
       }
 
       isVirtual -> false.also {
-        log.trace { "Skipping interface '$lowerName' - it is marked as virtual" }
+        log.trace { "Skipping interface: $lowerName - it is marked as virtual" }
       }
 
       forbiddenNames.any { it in lowerName } || forbiddenDisplayNames.any { it in lowerDisplayName } -> false.also {
-        log.debug { "Skipping interface '$lowerName' ('$lowerDisplayName') - it is blacklisted" }
+        log.debug { "Skipping interface: $lowerName ($lowerDisplayName) - it is blacklisted" }
       }
 
       else -> true.also {
-        log.trace { "Checking addresses for potentially valid interface: '$lowerName' ('$lowerDisplayName')" }
+        log.trace { "Checking addresses for potentially valid interface: $lowerName ($lowerDisplayName)" }
       }
     }
   }
@@ -65,17 +65,17 @@ internal object NetworkProvider {
   private fun NetworkInterface.findValidIpv4Address(): InetAddress? = inetAddresses.asSequence().firstOrNull { addr ->
     when {
       addr is Inet4Address && !addr.isLinkLocalAddress -> true.also {
-        log.info { "Found valid LAN IPv4 address: ${addr.hostAddress} (on interface '$name')" }
+        log.info { "Found valid LAN IPv4 address: ${addr.hostAddress} (on interface: $name)" }
       }
 
       else -> false.also {
-        log.trace { "Rejecting address ${addr.hostAddress} - not ipv4 or is link-local" }
+        log.trace { "Rejecting address: ${addr.hostAddress} - not ipv4 or is link-local" }
       }
     }
   }
 
   private fun getFallbackLocalHost(): InetAddress? {
-    log.warn { "No valid LAN address found on network interfaces, attempting to get LocalHost..." }
+    log.warn { "No valid LAN address found on network interfaces, attempting to get localhost..." }
     return runCatching { InetAddress.getLocalHost() }
       .onSuccess { localHost -> log.info { "Fallback to LocalHost address: ${localHost.hostAddress}" } }
       .onFailure { ex -> log.error { "Failed to get fallback localhost address: ${ex.message}" } }
