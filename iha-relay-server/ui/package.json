@@ -12,13 +12,17 @@
     "lint": "prettier --check . && eslint .",
     "format": "prettier --write ."
   },
+  "imports": {
+    "#lib": "./src/lib/index.js",
+    "#lib/*": "./src/lib/*"
+  },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@ianvs/prettier-plugin-sort-imports": "^4.7.1",
     "@sveltejs/adapter-static": "^3.0.11",
     "@sveltejs/kit": "^3.4.0",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
-    "carbon-components-svelte": "^0.114.3",
+    "carbon-components-svelte": "^0.114.5",
     "carbon-icons-svelte": "^13.18.0",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.1.8",
