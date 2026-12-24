@@ -376,16 +376,16 @@
   resolved "https://registry.yarnpkg.com/@sveltejs/adapter-static/-/adapter-static-3.0.11.tgz#387bda4c84d18185d9339ab0fa7b35b9f905514f"
   integrity sha512-DyX1bWx9uiPxzq7Mr+jnxqY+w3UhE3pYy5D1LcfdS++2KZTHSZBD60BoP44LjVgtGILfeOQCF8ESqzmLVrz4Ng==
 
-"@sveltejs/kit@^3.4.0":
-  version "3.4.0"
-  resolved "https://registry.yarnpkg.com/@sveltejs/kit/-/kit-3.4.0.tgz#544ca0e04ad55f79974183882b8e922473b3e08e"
-  integrity sha512-0GBSN4rR/IptM40J5knl2lU/BFTP4U5mF+dXBE5VyHuBI5+bf/Zs3YzrAVKrqidZ9CRj9NUaHb0rxzFNkfUw6g==
+"@sveltejs/kit@^3.4.1":
+  version "3.7.0"
+  resolved "https://registry.yarnpkg.com/@sveltejs/kit/-/kit-3.7.0.tgz#642ad2fabc4738f130101fe19ccd73d4327a1c88"
+  integrity sha512-b7RdZz/kVnJNUv1RmX1T1hCaiz9nZ0COPhIHmWS7RFTWhRJ0fV9QnqRU3pv+F65bO6fOhE8IRoBE0/8TazMdAg==
   dependencies:
     "@jridgewell/trace-mapping" "^0.3.31"
     "@rolldown/pluginutils" "^1.0.1"
     "@standard-schema/spec" "^1.1.0"
     cookie "^2.0.1"
-    devalue "^5.9.4"
+    devalue "^6.0.4"
     esm-env "^1.2.2"
     magic-string "^1.2.3"
     mrmime "^2.0.1"
@@ -590,10 +590,10 @@ callsites@^3.0.0:
   resolved "https://registry.yarnpkg.com/callsites/-/callsites-3.1.0.tgz#b3630abd8943432f54b3f0519238e33cd7df2f73"
   integrity sha512-P8BjAsXvZS+VIDUI11hHCQEv74YT67YUi5JJFNWIqL235sBmjX4+qx9Muvls5ivyNENctx46xQLQ3aTuE7ssaQ==
 
-carbon-components-svelte@^0.114.3:
-  version "0.114.6"
-  resolved "https://registry.yarnpkg.com/carbon-components-svelte/-/carbon-components-svelte-0.114.6.tgz#4fb2c38f3b0cac7985d42115940c11d29719249e"
-  integrity sha512-09YzMOg9vfLKjayuprdhmAd1Xk+gYg5NsJC7fpZrvUuWmHyt4esu/S71tnP+Db6HmI7B7Yl7obsqSVTOUoR0wg==
+carbon-components-svelte@^0.114.5:
+  version "0.114.15"
+  resolved "https://registry.yarnpkg.com/carbon-components-svelte/-/carbon-components-svelte-0.114.15.tgz#6b82942c3a807e3b198369b0f036ac016415d3bb"
+  integrity sha512-3D9TdzVnwUKFFsyo2ZQYbVrTRPWS374gVyHAEOcw/SBbni/VjFn8+C9v03qfSzK8VP314LA9V8TNfIMLW1RIqA==
   dependencies:
     "@ibm/telemetry-js" "^1.10.2"
 
@@ -675,10 +675,15 @@ detect-libc@^2.0.3:
   resolved "https://registry.yarnpkg.com/detect-libc/-/detect-libc-2.1.2.tgz#689c5dcdc1900ef5583a4cb9f6d7b473742074ad"
   integrity sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==
 
-devalue@^5.9.2, devalue@^5.9.4:
+devalue@^5.9.2:
   version "5.9.4"
   resolved "https://registry.yarnpkg.com/devalue/-/devalue-5.9.4.tgz#f6ccb639568f50233936c8c48b92a690cfb22c34"
   integrity sha512-sPAT4pztbu6586/hrhOnMKS17IJrvg12mXiSPSS3W5qDeN2RGgvZ0diZCm31dBbnevfVmujNO3IM2wrS4Y2Rhg==
+
+devalue@^6.0.4:
+  version "6.0.4"
+  resolved "https://registry.yarnpkg.com/devalue/-/devalue-6.0.4.tgz#9843a39e2a1ec7df5af1f205790a5a768ec82c19"
+  integrity sha512-8L3d5HaKt6/wnWKRtwmJu7qrLM6YiGb6mxktIFfgjQzQzIAR5vAZdHioZv/252Pp4SN/xu47oxe7RlwoZzWTTA==
 
 escape-string-regexp@^4.0.0:
   version "4.0.0"

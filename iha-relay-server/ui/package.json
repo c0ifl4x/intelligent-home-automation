@@ -20,7 +20,7 @@
     "@eslint/js": "^10.0.1",
     "@ianvs/prettier-plugin-sort-imports": "^4.7.1",
     "@sveltejs/adapter-static": "^3.0.11",
-    "@sveltejs/kit": "^3.4.0",
+    "@sveltejs/kit": "^3.4.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "carbon-components-svelte": "^0.114.5",
     "carbon-icons-svelte": "^13.18.0",
