@@ -11,6 +11,7 @@ import pl.miloszgilga.iha.relay.server.http.exception.NotFoundApiException
 import pl.miloszgilga.iha.relay.server.http.orThrow
 import pl.miloszgilga.iha.relay.server.http.route.PermissionOptionDto
 import pl.miloszgilga.iha.relay.server.security.Permission
+import pl.miloszgilga.iha.relay.server.security.PermissionAccess
 import pl.miloszgilga.iha.relay.server.security.PermissionManager
 import pl.miloszgilga.iha.relay.server.security.generateSecurePassword
 import pl.miloszgilga.iha.relay.server.security.hashPassword
@@ -97,6 +98,7 @@ internal class UserServiceImpl(
     isActive: Boolean,
     privileges: List<String>
   ): CreatedUserResult {
+    val normalizedPrivileges = normalizePrivileges(privileges)
     if (userRepository.userExists(username)) {
       log.warn { "Create user rejected: '$username' already exists" }
       throw ConflictApiException(ApiErrorCode.USER_ALREADY_EXISTS)
@@ -106,7 +108,7 @@ internal class UserServiceImpl(
       ?.let { it to null }
       ?: generateSecurePassword(passwordLength).let { it to it }
 
-    val permissionMask = permissionManager.generateMask(privileges)
+    val permissionMask = permissionManager.generateMask(normalizedPrivileges)
     val hashedPassword = rawPassword.hashPassword()
 
     val created = userRepository.createUser(
@@ -134,9 +136,10 @@ internal class UserServiceImpl(
   }
 
   override fun updateUserPrivileges(userId: Long, privileges: List<String>) {
+    val normalizedPrivileges = normalizePrivileges(privileges)
     val user = requireUserDetails(userId)
     rejectSystemAccount(user, "change permissions")
-    val mask = permissionManager.generateMask(privileges)
+    val mask = permissionManager.generateMask(normalizedPrivileges)
     userRepository.setPermissions(userId, mask)
       .takeIf { it }
       .orThrow { InternalServerErrorApiException(ApiErrorCode.INVALID_BODY) }
@@ -198,4 +201,25 @@ internal class UserServiceImpl(
       )
     }
     .sortedWith(permissionOptionByBit)
+}
+
+private fun normalizePrivileges(rawPrivileges: Collection<String>): List<String> {
+  val permissionsByName = Permission.entries.associateBy { it.name }
+  val resolved = rawPrivileges
+    .asSequence()
+    .map { it.trim().uppercase() }
+    .filter { it.isNotEmpty() }
+    .mapNotNull { permissionsByName[it] }
+    .toMutableSet()
+  val impliedReads = resolved
+    .filter { it.access == PermissionAccess.WRITE }
+    .mapNotNull { writePerm ->
+      Permission.entries.firstOrNull {
+        it.resource == writePerm.resource && it.access == PermissionAccess.READ
+      }
+    }
+  resolved.addAll(impliedReads)
+  return Permission.entries
+    .filter { it in resolved }
+    .map { it.name }
 }
