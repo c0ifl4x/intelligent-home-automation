@@ -28,6 +28,8 @@ internal interface UserRepository {
 
   fun getUserId(username: String): Long?
 
+  fun getDoNotCheckPassword(userId: Long): Boolean
+
   fun userExists(username: String): Boolean
 
   fun createUser(
@@ -41,6 +43,8 @@ internal interface UserRepository {
   fun updateUserPassword(username: String, newHashedPassword: String, defaultPassword: Boolean): Boolean
 
   fun userHasDefaultPassword(username: String): Boolean?
+
+  fun mustChangePassword(username: String): Boolean?
 
   fun setPermissions(userId: Long, permissionsMask: Long): Boolean
 
@@ -73,6 +77,9 @@ internal interface UserSqlObject {
   @SqlQuery("SELECT id FROM _users WHERE username = :username")
   fun getUserId(username: String): Long?
 
+  @SqlQuery("SELECT do_not_check_password FROM _users WHERE id = :userId")
+  fun getDoNotCheckPassword(userId: Long): Boolean?
+
   @SqlQuery("SELECT EXISTS(SELECT 1 FROM _users WHERE username = :username)")
   fun userExists(username: String): Boolean
 
@@ -100,6 +107,21 @@ internal interface UserSqlObject {
 
   @SqlQuery("SELECT default_password FROM _users WHERE username = :username")
   fun userHasDefaultPassword(username: String): Boolean?
+
+  @SqlQuery(
+    """
+    SELECT
+      CASE
+        WHEN COALESCE(default_password, 0) = 1
+          AND COALESCE(do_not_check_password, 0) = 0
+        THEN 1
+        ELSE 0
+      END
+    FROM _users
+    WHERE username = :username
+    """,
+  )
+  fun mustChangePassword(username: String): Boolean?
 
   @SqlUpdate("UPDATE _users SET permissions_mask = :permissionsMask WHERE id = :userId")
   fun setPermissions(userId: Long, permissionsMask: Long): Int
@@ -147,6 +169,12 @@ internal class JdbiUserRepository(
     onFoundLog = { "Found id for user: $username" },
   ) { getUserId(username) }
 
+  override fun getDoNotCheckPassword(userId: Long): Boolean = queryOrDefault(
+    default = false,
+    errorMessage = { "Unable to get do not check password flag for user with id: $userId" },
+    onSuccessLog = { "User $userId do_not_check_password: $it" },
+  ) { getDoNotCheckPassword(userId) ?: false }
+
   override fun userExists(username: String): Boolean = queryOrDefault(
     default = false,
     errorMessage = { "Error checking if user exists: $username" },
@@ -178,6 +206,11 @@ internal class JdbiUserRepository(
     errorMessage = { "Unable to get default password info from user with username: $username" },
     onFoundLog = { "User '$username' default password status: $it" },
   ) { userHasDefaultPassword(username) }
+
+  override fun mustChangePassword(username: String): Boolean? = queryOrNull(
+    errorMessage = { "Unable to check password status for user: $username" },
+    onFoundLog = { "Password status for user: $username - $it" },
+  ) { mustChangePassword(username) }
 
   override fun setPermissions(userId: Long, permissionsMask: Long): Boolean = executeUpdate(
     successMessage = { "Successfully set permissions mask $permissionsMask for user with id $userId" },
