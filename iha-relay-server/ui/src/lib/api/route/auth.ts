@@ -8,10 +8,22 @@ export interface SessionUserDto {
   isSystemAccount: boolean;
 }
 
-interface CurrentUserResponse {
+export interface ResourceAccessDto {
+  read?: boolean;
+  write?: boolean;
+}
+
+export const permissionResourceKeys = ['env_status', 'doorbell', 'users', 'system_settings'] as const;
+
+export type PermissionResourceKey = (typeof permissionResourceKeys)[number];
+export type PermissionMatrix = Record<PermissionResourceKey, ResourceAccessDto>;
+
+export interface CurrentUserResponse {
   authenticated: boolean;
+  isAdmin: boolean;
   user: SessionUserDto | null;
   permissions: string[];
+  access: Partial<PermissionMatrix>;
   allowedPatterns: string[];
 }
 
