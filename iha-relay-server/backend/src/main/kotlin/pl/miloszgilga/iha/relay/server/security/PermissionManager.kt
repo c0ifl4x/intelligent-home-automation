@@ -34,7 +34,7 @@ internal class PermissionManager<T>(permissions: Iterable<T>) where T : Enum<T>,
       .filter { it.isNotBlank() }
       .mapNotNull { name ->
         permissionMap[name.uppercase()].also { perm ->
-          if (perm == null) log.warn { "Skipping unknown permission name '$name' during mask generation" }
+          if (perm == null) log.warn { "Skipping unknown permission name: $name during mask generation" }
         }
       }
       .fold(0L) { acc, perm -> acc or perm.bit }

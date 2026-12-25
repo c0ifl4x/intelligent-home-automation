@@ -100,7 +100,7 @@ internal class UserServiceImpl(
   ): CreatedUserResult {
     val normalizedPrivileges = normalizePrivileges(privileges)
     if (userRepository.userExists(username)) {
-      log.warn { "Create user rejected: '$username' already exists" }
+      log.warn { "Create user rejected: $username already exists" }
       throw ConflictApiException(ApiErrorCode.USER_ALREADY_EXISTS)
     }
     val (rawPassword, generatedPassword) = password
