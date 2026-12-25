@@ -51,7 +51,7 @@ internal class MqttEnvStatusHandler(
           )
         )
         ctx.payload.put("deviceMac", ctx.deviceMac)
-        wsSessionRegistry.broadcast(AppOpCode.ENV_STATUS, ctx.payload, Permission.ENV_STATUS_VIEWER)
+        wsSessionRegistry.broadcast(AppOpCode.ENV_STATUS, ctx.payload, Permission.ENV_STATUS_READ)
       }
 
       else -> log.warn { "Invalid ENV_STATUS payload from ${ctx.deviceMac}: ${ctx.payload}" }

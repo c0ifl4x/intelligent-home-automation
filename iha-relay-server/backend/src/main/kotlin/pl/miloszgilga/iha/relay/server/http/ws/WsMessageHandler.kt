@@ -24,7 +24,7 @@ internal class DoorbellModeSetHandler(
 ) : WsMessageHandler {
   override val opCode: OpCode = AppOpCode.DOORBELL_MODE_SET
 
-  override val requiredPermissions: Set<Permission> = setOf(Permission.DOORBELL_CONTROL)
+  override val requiredPermissions: Set<Permission> = setOf(Permission.DOORBELL_WRITE)
 
   override fun handle(sessionId: String, data: ObjectNode) {
     mqttService.publish(MqttAppOutboundTopic.DOORBELL_MODE_SET, MqttQoS.AT_LEAST_ONCE, true, data)
@@ -38,7 +38,7 @@ internal class DoorbellRingHandler(
 ) : WsMessageHandler {
   override val opCode: OpCode = AppOpCode.DOORBELL_MANUALLY_RING
 
-  override val requiredPermissions: Set<Permission> = setOf(Permission.DOORBELL_CONTROL)
+  override val requiredPermissions: Set<Permission> = setOf(Permission.DOORBELL_WRITE)
 
   override fun handle(sessionId: String, data: ObjectNode) {
     mqttService.publish(MqttAppOutboundTopic.DOORBELL_RING, MqttQoS.AT_LEAST_ONCE, false)

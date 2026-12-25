@@ -72,6 +72,7 @@ internal class UserRoutesIntegrationTest : BaseHttpIntegrationTest() {
     response.statusCode() shouldBe 200
     response.body() shouldContain """"username":"admin""""
     response.body() shouldContain """"permissions":"""
+    response.body() shouldNotContain ":null"
   }
 
   @Test
@@ -86,7 +87,7 @@ internal class UserRoutesIntegrationTest : BaseHttpIntegrationTest() {
         body = mapOf(
           "username" to "operator1",
           "isActive" to true,
-          "privileges" to listOf("ENV_STATUS_VIEWER"),
+          "privileges" to listOf(Permission.ENV_STATUS_READ.name),
         ),
         sessionId = sessionId,
       ),
@@ -112,6 +113,7 @@ internal class UserRoutesIntegrationTest : BaseHttpIntegrationTest() {
       HttpResponse.BodyHandlers.ofString(),
     )
     loginResponse.statusCode() shouldBe 200
+    loginResponse.body() shouldContain """"mustChangePassword":true"""
     userRepository.getUserDetails(userId)?.username shouldBe "operator1"
   }
 
@@ -148,7 +150,12 @@ internal class UserRoutesIntegrationTest : BaseHttpIntegrationTest() {
     val privilegesResponse = client.send(
       putJson(
         path = "/api/v1/users/$createdId/privileges",
-        body = mapOf("privileges" to listOf("ENV_STATUS_VIEWER")),
+        body = mapOf(
+          "privileges" to listOf(
+            Permission.ENV_STATUS_READ.name,
+            Permission.DOORBELL_WRITE.name,
+          ),
+        ),
         sessionId = sessionId,
       ),
       HttpResponse.BodyHandlers.ofString(),

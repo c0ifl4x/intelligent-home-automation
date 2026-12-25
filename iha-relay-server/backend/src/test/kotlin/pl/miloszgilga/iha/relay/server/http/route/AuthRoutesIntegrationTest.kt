@@ -1,7 +1,9 @@
 package pl.miloszgilga.iha.relay.server.http.route
 
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
 import pl.miloszgilga.iha.relay.server.http.BaseHttpIntegrationTest
@@ -45,7 +47,7 @@ internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
   }
 
   @Test
-  fun `login returns 200 with session id and logout invalidates it`() {
+  fun `login returns 200 with single session cookie and logout invalidates it`() {
     // given
     val loginRequest = postJson(
       path = "/api/v1/auth/login",
@@ -59,6 +61,7 @@ internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
     // then
     loginResponse.statusCode() shouldBe 200
     loginResponse.body() shouldContain SID_HEADER_NAME
+    loginResponse.headers().allValues("set-cookie") shouldHaveSize 1
 
     val sessionId = extractSessionId(loginResponse.body())
     val logoutRequest = HttpRequest.newBuilder()
@@ -255,6 +258,7 @@ internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
     meResponse.body() shouldContain """"authenticated":true"""
     meResponse.body() shouldContain """"permissions":["${Permission.ADMIN.name}"]"""
     meResponse.body() shouldContain """"allowedPatterns":["/**"]"""
+    meResponse.body() shouldNotContain ":null"
 
     // when - old password must fail, new password must succeed with mustChangePassword = false
     val oldPasswordLogin = client.send(
@@ -300,12 +304,13 @@ internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
   }
 
   @Test
-  fun `me returns filtered permissions and route patterns for non-admin user`() {
+  fun `me returns filtered permissions, access matrix and route patterns for non-admin user`() {
     // given
     val mask = permissionManager.generateMask(
       listOf(
-        Permission.ENV_STATUS_VIEWER.name,
-        Permission.MANAGE_USERS.name,
+        Permission.ENV_STATUS_READ.name,
+        Permission.MANAGE_USERS_WRITE.name,
+        Permission.DOORBELL_WRITE.name,
       ),
     )
     val password = "UserPassword123"
@@ -342,8 +347,13 @@ internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
     // then
     meResponse.statusCode() shouldBe 200
     meResponse.body() shouldContain """"authenticated":true"""
-    meResponse.body() shouldContain """"permissions":["ENV_STATUS_VIEWER","MANAGE_USERS"]"""
+    meResponse.body() shouldContain
+      """"permissions":["ENV_STATUS_READ","DOORBELL_WRITE","MANAGE_USERS_WRITE"]"""
     meResponse.body() shouldContain """"allowedPatterns":["/","/event-logs/**","/users/**","/settings/**"]"""
+    meResponse.body() shouldContain """"env_status":{"read":true"""
+    meResponse.body() shouldContain """"doorbell":{"write":true}"""
+    meResponse.body() shouldContain """"users":{"read":true,"write":true}"""
+    meResponse.body() shouldNotContain ":null"
   }
 
   private fun postJson(path: String, body: Any, sessionId: String? = null): HttpRequest {

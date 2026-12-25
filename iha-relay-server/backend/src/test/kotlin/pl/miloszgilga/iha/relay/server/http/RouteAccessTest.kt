@@ -49,8 +49,9 @@ internal class RouteAccessTest {
     // given
     val mask = permissionManager.generateMask(
       listOf(
-        Permission.ENV_STATUS_VIEWER.name,
-        Permission.MANAGE_USERS.name,
+        Permission.ENV_STATUS_READ.name,
+        Permission.MANAGE_USERS_READ.name,
+        Permission.MANAGE_USERS_WRITE.name,
       ),
     )
     val user = createUser(permissionsMask = mask)
@@ -58,8 +59,9 @@ internal class RouteAccessTest {
     val result = resolveAccessContract(user = user, permissionManager = permissionManager)
     // then
     result.permissions shouldBe listOf(
-      Permission.ENV_STATUS_VIEWER.name,
-      Permission.MANAGE_USERS.name,
+      Permission.ENV_STATUS_READ.name,
+      Permission.MANAGE_USERS_READ.name,
+      Permission.MANAGE_USERS_WRITE.name,
     )
     result.allowedPatterns shouldBe listOf(
       "/",

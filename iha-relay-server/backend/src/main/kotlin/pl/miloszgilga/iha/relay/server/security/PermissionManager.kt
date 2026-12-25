@@ -1,5 +1,6 @@
 package pl.miloszgilga.iha.relay.server.security
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlin.enums.enumEntries
 
@@ -8,6 +9,12 @@ private val log = KotlinLogging.logger {}
 internal interface MaskBearer {
   val permissionsMask: Long
 }
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
+internal data class ResourceAccessDto(
+  val read: Boolean? = null,
+  val write: Boolean? = null,
+)
 
 internal class PermissionManager<T>(permissions: Iterable<T>) where T : Enum<T>, T : BitmaskPermission {
   private val permissionMap = permissions.associateBy { it.name.uppercase() }
@@ -112,3 +119,31 @@ internal class PermissionManager<T>(permissions: Iterable<T>) where T : Enum<T>,
 
 internal inline fun <reified T> permissionManagerOf(): PermissionManager<T> where T : Enum<T>, T : BitmaskPermission =
   PermissionManager(enumEntries<T>())
+
+internal fun PermissionManager<Permission>.resolveAccessMap(
+  userMask: Long,
+  writeImpliesRead: Boolean = true,
+): Map<PermissionResource, ResourceAccessDto> {
+  val isAdmin = isUserAdmin(userMask)
+  return PermissionResource.entries
+    .filter { it != PermissionResource.ADMIN }
+    .associateWith { resource ->
+      val perms = permissions.filter { it.resource == resource }
+
+      val hasWriteDef = perms.any { it.access == PermissionAccess.WRITE }
+      val hasReadDef = perms.any { it.access == PermissionAccess.READ }
+
+      val writeValue: Boolean? = if (hasWriteDef) {
+        isAdmin || perms.any { it.access == PermissionAccess.WRITE && (userMask and it.bit) != 0L }
+      } else {
+        null
+      }
+      val readValue: Boolean? = if (hasReadDef) {
+        isAdmin || (writeImpliesRead && (writeValue == true)) ||
+          perms.any { it.access == PermissionAccess.READ && (userMask and it.bit) != 0L }
+      } else {
+        null
+      }
+      ResourceAccessDto(read = readValue, write = writeValue)
+    }
+}

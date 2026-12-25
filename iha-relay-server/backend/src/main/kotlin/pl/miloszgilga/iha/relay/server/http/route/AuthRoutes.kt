@@ -31,6 +31,7 @@ import pl.miloszgilga.iha.relay.server.http.setSessionCookie
 import pl.miloszgilga.iha.relay.server.http.validate
 import pl.miloszgilga.iha.relay.server.security.Permission
 import pl.miloszgilga.iha.relay.server.security.PermissionManager
+import pl.miloszgilga.iha.relay.server.security.ResourceAccessDto
 import pl.miloszgilga.iha.relay.server.security.isValidPassword
 import pl.miloszgilga.iha.relay.server.service.AuthService
 
@@ -72,8 +73,10 @@ internal data class SessionUserDto(
 
 internal data class CurrentUserResponse(
   val authenticated: Boolean,
+  val isAdmin: Boolean = false,
   val user: SessionUserDto?,
   val permissions: List<String> = emptyList(),
+  val access: Map<String, ResourceAccessDto> = emptyMap(),
   val allowedPatterns: List<String> = emptyList(),
 )
 
@@ -204,8 +207,10 @@ internal class AuthRoutes(
     ctx.json(
       CurrentUserResponse(
         authenticated = user != null,
+        isAdmin = accessContract.isAdmin,
         user = user?.toDto(),
         permissions = accessContract.permissions,
+        access = accessContract.access,
         allowedPatterns = accessContract.allowedPatterns,
       ),
     )
