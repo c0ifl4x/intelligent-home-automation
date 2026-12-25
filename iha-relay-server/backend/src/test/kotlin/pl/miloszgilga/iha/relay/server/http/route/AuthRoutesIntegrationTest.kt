@@ -288,6 +288,36 @@ internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
   }
 
   @Test
+  fun `password status returns false when default password check is omitted`() {
+    // given
+    userRepository.setDoNotCheckPassword(userId = 1L, doNotCheckPassword = true)
+    val loginResponse = client.send(
+      postJson(
+        path = "/api/v1/auth/login",
+        body = mapOf(
+          "username" to "admin",
+          "password" to adminPassword,
+        ),
+      ),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+    val sessionId = extractSessionId(loginResponse.body())
+
+    // when
+    val statusResponse = client.send(
+      HttpRequest.newBuilder()
+        .uri(uri("/api/v1/auth/password/status"))
+        .header(SID_HEADER_NAME, sessionId)
+        .GET()
+        .build(),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+    // then
+    statusResponse.statusCode() shouldBe 200
+    statusResponse.body() shouldContain """"mustChangePassword":false"""
+  }
+
+  @Test
   fun `me returns unauthenticated contract without session`() {
     // given
     val request = HttpRequest.newBuilder()
