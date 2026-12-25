@@ -17,6 +17,7 @@ import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import java.io.IOException
+import java.nio.file.Path
 import java.util.Properties
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -28,13 +29,14 @@ internal class MqttService(
   private val authenticator: MqttAuthenticator = MqttDeviceAuthenticator(),
   private val port: Int,
   private val brokerClientId: String,
+  storeDir: Path = Path.of("data"),
   connectionCallback: MqttConnectionCallback,
   messageHandlers: Set<MqttMessageHandler> = emptySet(),
 ) : ComponentLifecycle {
 
   private val mqttBroker = Server()
   private val executorService: ExecutorService = Executors.newVirtualThreadPerTaskExecutor()
-  private val brokerConfig: IConfig = createConfig(port)
+  private val brokerConfig: IConfig = createConfig(port, storeDir)
   private val eventInterceptor = MqttPublishHandler(
     handlers = messageHandlers,
     executorService = executorService,
@@ -78,11 +80,17 @@ internal class MqttService(
     mqttBroker.internalPublish(message, brokerClientId)
   }
 
-  private fun createConfig(port: Int): IConfig = MemoryConfig(
-    Properties().apply {
-      setProperty("port", port.toString())
-      setProperty("host", "0.0.0.0")
-      setProperty("allow_anonymous", "false")
-    },
-  )
+  private fun createConfig(port: Int, storeDir: Path): IConfig {
+    val absoluteStoreDir = storeDir.toAbsolutePath()
+    val storeFile = absoluteStoreDir.resolve("moquette_store.h2.mv.db").toString()
+    return MemoryConfig(
+      Properties().apply {
+        setProperty("port", port.toString())
+        setProperty("host", "0.0.0.0")
+        setProperty("allow_anonymous", "false")
+        setProperty("data_path", absoluteStoreDir.toString())
+        setProperty("persistent_store", storeFile)
+      },
+    )
+  }
 }

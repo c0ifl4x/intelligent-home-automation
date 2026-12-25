@@ -9,6 +9,8 @@ import org.eclipse.paho.client.mqttv3.MqttMessage
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
 import java.security.SecureRandom
 import java.util.HexFormat
 import java.util.concurrent.CountDownLatch
@@ -18,6 +20,9 @@ private const val TEST_CLIENT_ID = "PahoTestClient"
 private const val TEST_PORT = 11883
 
 internal class MqttServiceIntegrationTest {
+  @TempDir
+  lateinit var tempDir: Path
+
   private lateinit var latch: CountDownLatch
   private lateinit var simpleTestHandler: MqttSimpleTestHandler
   private lateinit var mqttService: MqttService
@@ -32,6 +37,7 @@ internal class MqttServiceIntegrationTest {
       port = TEST_PORT,
       authenticator = MqttUserPassAuthenticator(TEST_CLIENT_ID, testPassword),
       brokerClientId = "TestBroker",
+      storeDir = tempDir,
       messageHandlers = setOf(simpleTestHandler),
       connectionCallback = MqttConnectionHandler()
     ).apply { init() }
