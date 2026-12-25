@@ -60,7 +60,7 @@ internal class AuthServiceImpl(
       .orThrow { InternalServerErrorApiException(ApiErrorCode.SESSION_CREATE_FAILED) }
 
     // null if user not exists yet, impossible state here, user must exist
-    val mustChangePassword = userRepository.userHasDefaultPassword(username) ?: false
+    val mustChangePassword = userRepository.mustChangePassword(username) ?: false
     return sessionToken to mustChangePassword
   }
 
@@ -92,13 +92,11 @@ internal class AuthServiceImpl(
       },
     )
 
-  override fun passwordStatus(username: String): Boolean {
-    if (!userRepository.userExists(username)) {
-      log.warn { "Password status check rejected - user not found: '$username'" }
+  override fun passwordStatus(username: String): Boolean = userRepository.mustChangePassword(username)
+    ?: run {
+      log.warn { "Password status check rejected - user not found: $username" }
       throw UnauthorizedApiException(ApiErrorCode.SESSION_INVALID)
     }
-    return userRepository.userHasDefaultPassword(username) ?: false
-  }
 
   override fun changePassword(
     username: String,
