@@ -173,9 +173,9 @@ internal class AuthRoutes(
     val (sessionToken, mustChangePassword) = authService.login(
       username = requireNotNull(request.username),
       password = requireNotNull(request.password),
-      ttlSeconds = sessionAuth.sessionTtl,
+      ttlSeconds = sessionAuth.sessionTtlSec,
     )
-    ctx.setSessionCookie(sessionToken, sessionAuth.sessionTtlSec)
+    ctx.setSessionCookie(sessionToken, sessionAuth.sessionTtlSecAsInt)
     ctx.status(HttpStatus.OK)
     ctx.json(
       LoginResponse(
@@ -200,7 +200,7 @@ internal class AuthRoutes(
     val user = authService.currentUser(
       headerToken = ctx.header(SID_HEADER_NAME),
       cookieToken = ctx.cookie(SID_COOKIE_NAME),
-      renewTtlSeconds = sessionAuth.sessionTtl,
+      renewTtlSeconds = sessionAuth.sessionTtlSec,
     )
     val accessContract = resolveAccessContract(user, permissionManager)
     ctx.status(HttpStatus.OK)

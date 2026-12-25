@@ -15,18 +15,18 @@ private val log = KotlinLogging.logger {}
 internal class HttpSessionAuth(
   private val authenticator: SessionAuthenticator,
   private val permissionManager: PermissionManager<Permission>,
-  val sessionTtlSec: Int,
+  val sessionTtlSec: Long,
 ) {
-  val sessionTtl: Long
-    get() = sessionTtlSec.toLong()
+  val sessionTtlSecAsInt: Int
+    get() = sessionTtlSec.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
 
   fun authenticate(ctx: Context): UserDetails {
     val auth = authenticator.authenticate(
       headerToken = ctx.header(SID_HEADER_NAME),
       cookieToken = ctx.cookie(SID_COOKIE_NAME),
-      renewTtlSeconds = sessionTtl,
+      renewTtlSeconds = sessionTtlSec,
     )
-    ctx.setSessionCookie(auth.sessionId, sessionTtlSec)
+    ctx.setSessionCookie(auth.sessionId, sessionTtlSecAsInt)
     ctx.attribute(ATTR_SESSION_ID, auth.sessionId)
     ctx.attribute(ATTR_AUTH_USER, auth.userDetails)
     ctx.attribute(ATTR_USER_PERMISSIONS, auth.permissions)
