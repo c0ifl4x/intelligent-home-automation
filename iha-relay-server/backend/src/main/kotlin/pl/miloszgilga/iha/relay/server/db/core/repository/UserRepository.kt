@@ -155,7 +155,7 @@ internal class JdbiUserRepository(
   ) { getUserDetails(userId) }
 
   override fun getUserDetails(username: String): UserDetails? = queryOrNull(
-    errorMessage = { "Unable to get user details with iusername: $username" },
+    errorMessage = { "Unable to get user details with username: $username" },
     onFoundLog = { "Found user details with username: $username" },
   ) { getUserDetails(username) }
 
