@@ -49,6 +49,7 @@ dependencies {
   implementation(libs.moquette.broker) {
     exclude(group = "org.slf4j", module = "slf4j-reload4j")
   }
+  implementation(libs.snakeyaml)
 
   testImplementation(platform(libs.junit.bom))
   testImplementation(libs.junit.jupiter)

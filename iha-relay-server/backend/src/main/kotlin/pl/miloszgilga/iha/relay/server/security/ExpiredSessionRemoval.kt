@@ -62,3 +62,8 @@ internal class ExpiredSessionRemoval(
     }
   }
 }
+
+internal fun defaultCleanupInterval(sessionTtl: Duration): Duration {
+  val candidate = sessionTtl / 4
+  return candidate.coerceIn(10.seconds, 15.minutes)
+}

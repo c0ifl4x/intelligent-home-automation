@@ -2,6 +2,7 @@ package pl.miloszgilga.iha.relay.server
 
 import org.slf4j.bridge.SLF4JBridgeHandler
 import pl.miloszgilga.iha.relay.server.bootstrap.LifecycleManager
+import pl.miloszgilga.iha.relay.server.config.AppConfig
 import pl.miloszgilga.iha.relay.server.db.core.SQLiteConnectionPool
 import pl.miloszgilga.iha.relay.server.db.core.repository.JdbiPairedDeviceRepository
 import pl.miloszgilga.iha.relay.server.db.core.repository.JdbiSessionRepository
@@ -36,28 +37,33 @@ import pl.miloszgilga.iha.relay.server.net.NetworkProvider
 import pl.miloszgilga.iha.relay.server.security.ExpiredSessionRemoval
 import pl.miloszgilga.iha.relay.server.security.PasswordManager
 import pl.miloszgilga.iha.relay.server.security.Permission
+import pl.miloszgilga.iha.relay.server.security.defaultCleanupInterval
 import pl.miloszgilga.iha.relay.server.security.permissionManagerOf
 import pl.miloszgilga.iha.relay.server.service.AuthServiceImpl
 import pl.miloszgilga.iha.relay.server.service.SettingsServiceImpl
 import pl.miloszgilga.iha.relay.server.service.UserServiceImpl
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 fun main() {
   SLF4JBridgeHandler.removeHandlersForRootLogger()
   SLF4JBridgeHandler.install()
 
+  val config = AppConfig.load()
+
   LifecycleManager.runSafely {
     val permissionManager = permissionManagerOf<Permission>()
 
     val corePool = SQLiteConnectionPool(
-      dbPath = "db/core.db",
-      readPoolSize = 4,
+      dbPath = config.coreDbPath,
+      readPoolSize = config.coreDb.readPoolSize,
       migrationLocation = "classpath:db/migration/core",
     ).startManaged()
 
     val metricsPool = DuckDbConnectionPool(
-      dbPath = "db/metrics.db",
-      maximumPoolSize = 4,
-      memoryLimit = "512mb",
+      dbPath = config.metricsDbPath,
+      maximumPoolSize = config.metricsDb.maximumPoolSize,
+      memoryLimit = config.metricsDb.memoryLimit,
       migrationLocation = "classpath:db/migration/metrics",
     ).startManaged()
 
@@ -67,18 +73,26 @@ fun main() {
 
     val passwordManager = PasswordManager(
       userRepository = userRepository,
-      username = "admin"
+      username = config.systemAccount.username,
+      passwordLength = config.systemAccount.passwordLength,
     ).startManaged()
 
-    ExpiredSessionRemoval(sessionRepository).startManaged()
+    ExpiredSessionRemoval(
+      sessionRepository = sessionRepository,
+      interval = defaultCleanupInterval(config.http.session.ttlSec.seconds)
+    ).startManaged()
 
-    val envMetricsWriter = EnvMetricBatchWriter(metricsPool).startManaged()
+    val envMetricsWriter = EnvMetricBatchWriter(
+      duckDbPool = metricsPool,
+      batchSize = config.metricsDb.batchWriter.size,
+      flushInterval = config.metricsDb.batchWriter.flushIntervalMillis.milliseconds,
+    ).startManaged()
 
     val wsSessionRegistry = WsSessionRegistry(permissionManager)
 
     val mqttService = MqttService(
-      port = 1883,
-      brokerClientId = "HomeAutomationRelayMqttBroker",
+      port = config.mqtt.port,
+      brokerClientId = config.mdns.mqtt.name,
       connectionCallback = MqttConnectionHandler(),
       messageHandlers = setOf(
         MqttDoorbellOnRingEventHandler(wsSessionRegistry),
@@ -95,10 +109,10 @@ fun main() {
     val sessionAuth = HttpSessionAuth(
       authenticator = sessionAuthenticator,
       permissionManager = permissionManager,
-      sessionTtlSec = 6000,
+      sessionTtlSec = config.http.session.ttlSec,
     )
     HttpService(
-      port = 8080,
+      port = config.http.port,
       wsAuthenticator = WsAuthenticator(authenticator = sessionAuthenticator),
       wsSessionRegistry = wsSessionRegistry,
       permissionManager = permissionManager,
@@ -134,9 +148,9 @@ fun main() {
       MdnsServiceDefinition(
         type = "_mqtt._tcp.local.",
         scheme = "mqtt",
-        port = 1883,
-        name = "HomeAutomationRelayMqttBroker",
-        description = "Intelligent home automation MQTT broker",
+        port = config.mqtt.port,
+        name = config.mdns.mqtt.name,
+        description = config.mdns.mqtt.description,
       ),
     ).startManaged()
   }

@@ -1,0 +1,24 @@
+dbsDirectory: db
+coreDb:
+  path: core.db
+  readPoolSize: 4
+metricsDb:
+  path: metrics.db
+  maximumPoolSize: 4
+  memoryLimit: 512mb
+  batchWriter:
+    size: 60
+    flushIntervalMillis: 5000
+systemAccount:
+  username: admin
+  passwordLength: 16
+mqtt:
+  port: 1883
+mdns:
+  mqtt:
+    name: HomeAutomationRelayMqttBroker
+    description: Intelligent home automation MQTT broker
+http:
+  port: 8080
+  session:
+    ttlSec: 6000

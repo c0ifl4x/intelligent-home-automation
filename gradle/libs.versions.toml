@@ -21,6 +21,7 @@ kotest = "6.2.7"
 kotlin = "2.4.21"
 kotlinLogging = "7.0.3"
 logback = "1.6.8"
+snakeyaml = "2.7"
 sqlite = "3.54.1.0"
 webEmbed = "1.0.1"
 
@@ -49,6 +50,7 @@ mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
 moquette-broker = { module = "de.fraunhofer.iosb.io.moquette:moquette-broker", version.ref = "moquette" }
 mqtt-paho = { module = "org.eclipse.paho:org.eclipse.paho.client.mqttv3", version.ref = "mqttPaho" }
 openapi-adnotation-processor = { module = "io.javalin.community.openapi:openapi-annotation-processor", version.ref = "javalin" }
+snakeyaml = { module = "org.yaml:snakeyaml", version.ref = "snakeyaml" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite" }
 
 [plugins]
