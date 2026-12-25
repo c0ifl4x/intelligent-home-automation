@@ -80,17 +80,13 @@ internal class MqttService(
     mqttBroker.internalPublish(message, brokerClientId)
   }
 
-  private fun createConfig(port: Int, storeDir: Path): IConfig {
-    val absoluteStoreDir = storeDir.toAbsolutePath()
-    val storeFile = absoluteStoreDir.resolve("moquette_store.h2.mv.db").toString()
-    return MemoryConfig(
-      Properties().apply {
-        setProperty("port", port.toString())
-        setProperty("host", "0.0.0.0")
-        setProperty("allow_anonymous", "false")
-        setProperty("data_path", absoluteStoreDir.toString())
-        setProperty("persistent_store", storeFile)
-      },
-    )
-  }
+  private fun createConfig(port: Int, storeDir: Path, persistenceEnabled: Boolean = true): IConfig = MemoryConfig(
+    Properties().apply {
+      setProperty(IConfig.PORT_PROPERTY_NAME, port.toString())
+      setProperty(IConfig.HOST_PROPERTY_NAME, "0.0.0.0")
+      setProperty(IConfig.ALLOW_ANONYMOUS_PROPERTY_NAME, "false")
+      setProperty(IConfig.DATA_PATH_PROPERTY_NAME, storeDir.toAbsolutePath().toString())
+      setProperty(IConfig.PERSISTENCE_ENABLED_PROPERTY_NAME, persistenceEnabled.toString())
+    },
+  )
 }
