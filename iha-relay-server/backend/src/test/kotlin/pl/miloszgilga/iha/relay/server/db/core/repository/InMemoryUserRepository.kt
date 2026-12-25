@@ -6,6 +6,7 @@ internal class InMemoryUserRepository : UserRepository {
   private val byId = mutableMapOf<Long, UserDetails>()
   private val hashes = mutableMapOf<String, String>()
   private val defaultFlags = mutableMapOf<String, Boolean>()
+  private val doNotCheckFlags = mutableMapOf<Long, Boolean>()
   private var nextId = 1L
 
   fun seedUser(details: UserDetails, rawPassword: String, hasDefaultPassword: Boolean = false) {
@@ -26,6 +27,8 @@ internal class InMemoryUserRepository : UserRepository {
   override fun getUserPasswordHash(username: String): String? = hashes[username]
 
   override fun getUserId(username: String): Long? = byId.values.firstOrNull { it.username == username }?.id
+
+  override fun getDoNotCheckPassword(userId: Long): Boolean = doNotCheckFlags[userId] ?: false
 
   override fun userExists(username: String): Boolean = byId.values.any { it.username == username }
 
@@ -63,6 +66,13 @@ internal class InMemoryUserRepository : UserRepository {
 
   override fun userHasDefaultPassword(username: String): Boolean? = defaultFlags[username]
 
+  override fun mustChangePassword(username: String): Boolean? {
+    val user = getUserDetails(username) ?: return null
+    val hasDefault = defaultFlags[username] ?: false
+    val omitCheck = doNotCheckFlags[user.id] ?: false
+    return hasDefault && !omitCheck
+  }
+
   override fun setPermissions(userId: Long, permissionsMask: Long): Boolean {
     val current = byId[userId] ?: return false
     byId[userId] = current.copy(permissionsMask = permissionsMask)
@@ -81,6 +91,7 @@ internal class InMemoryUserRepository : UserRepository {
     val removed = byId.remove(userId) ?: return false
     hashes.remove(removed.username)
     defaultFlags.remove(removed.username)
+    doNotCheckFlags.remove(userId)
     return true
   }
 
