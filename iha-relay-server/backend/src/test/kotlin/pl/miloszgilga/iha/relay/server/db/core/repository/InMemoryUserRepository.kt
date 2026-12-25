@@ -85,7 +85,13 @@ internal class InMemoryUserRepository : UserRepository {
     return true
   }
 
-  override fun setDoNotCheckPassword(userId: Long, doNotCheckPassword: Boolean): Boolean = byId.containsKey(userId)
+  override fun setDoNotCheckPassword(userId: Long, doNotCheckPassword: Boolean): Boolean {
+    if (!byId.containsKey(userId)) {
+      return false
+    }
+    doNotCheckFlags[userId] = doNotCheckPassword
+    return true
+  }
 
   override fun deleteUser(userId: Long): Boolean {
     val removed = byId.remove(userId) ?: return false
