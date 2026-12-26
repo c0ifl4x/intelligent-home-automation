@@ -127,7 +127,7 @@ fun main() {
       ),
       routes = listOf(
         DashboardRoutes(
-          mdnsServiceName = "HomeAutomationRelayMqttBroker",
+          mdnsServiceName = config.mdns.mqtt.name,
           sessionAuth = sessionAuth,
         ),
         ServerInfoRoutes(),
