@@ -14,12 +14,12 @@ import io.javalin.openapi.OpenApiRequestBody
 import io.javalin.openapi.OpenApiResponse
 import io.javalin.openapi.OpenApiSecurity
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
-import pl.miloszgilga.iha.relay.server.http.ATTR_SESSION_ID
 import pl.miloszgilga.iha.relay.server.http.HttpSessionAuth
 import pl.miloszgilga.iha.relay.server.http.RouteRegistrar
 import pl.miloszgilga.iha.relay.server.http.SID_COOKIE_NAME
 import pl.miloszgilga.iha.relay.server.http.SID_HEADER_NAME
 import pl.miloszgilga.iha.relay.server.http.Validatable
+import pl.miloszgilga.iha.relay.server.http.applyNoStoreHeaders
 import pl.miloszgilga.iha.relay.server.http.clearSessionCookie
 import pl.miloszgilga.iha.relay.server.http.exception.ApiErrorCode
 import pl.miloszgilga.iha.relay.server.http.exception.runService
@@ -28,6 +28,7 @@ import pl.miloszgilga.iha.relay.server.http.protectedGet
 import pl.miloszgilga.iha.relay.server.http.protectedPost
 import pl.miloszgilga.iha.relay.server.http.requireAuthenticatedUser
 import pl.miloszgilga.iha.relay.server.http.resolveAccessContract
+import pl.miloszgilga.iha.relay.server.http.sessionId
 import pl.miloszgilga.iha.relay.server.http.setSessionCookie
 import pl.miloszgilga.iha.relay.server.http.validate
 import pl.miloszgilga.iha.relay.server.security.Permission

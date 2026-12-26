@@ -16,6 +16,7 @@ import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
 import pl.miloszgilga.iha.relay.server.http.HttpSessionAuth
 import pl.miloszgilga.iha.relay.server.http.RouteRegistrar
 import pl.miloszgilga.iha.relay.server.http.Validatable
+import pl.miloszgilga.iha.relay.server.http.applyNoStoreHeaders
 import pl.miloszgilga.iha.relay.server.http.exception.ApiErrorCode
 import pl.miloszgilga.iha.relay.server.http.exception.BadRequestApiException
 import pl.miloszgilga.iha.relay.server.http.exception.runService
@@ -24,6 +25,7 @@ import pl.miloszgilga.iha.relay.server.http.protectedGet
 import pl.miloszgilga.iha.relay.server.http.protectedPatch
 import pl.miloszgilga.iha.relay.server.http.protectedPost
 import pl.miloszgilga.iha.relay.server.http.protectedPut
+import pl.miloszgilga.iha.relay.server.http.requireAuthenticatedUser
 import pl.miloszgilga.iha.relay.server.http.validate
 import pl.miloszgilga.iha.relay.server.security.Permission
 import pl.miloszgilga.iha.relay.server.security.isValidPassword
@@ -206,6 +208,7 @@ internal class UserRoutes(
       OpenApiResponse("400", description = "Validation error"),
       OpenApiResponse("401", description = "Unauthorized"),
       OpenApiResponse("403", description = "Forbidden"),
+      OpenApiResponse("409", description = "User already exists"),
     ],
   )
   private fun createUser(ctx: Context) {
@@ -263,7 +266,7 @@ internal class UserRoutes(
     path = "/api/v1/users/{userId}/privileges",
     methods = [HttpMethod.PUT],
     summary = "Update user privileges",
-    description = "Requires MANAGE_USERS_WRITE permission.",
+    description = "Requires MANAGE_USERS_WRITE permission. System accounts cannot be modified.",
     tags = ["Users"],
     security = [OpenApiSecurity(name = "SessionHeaderAuth")],
     pathParams = [OpenApiParam(name = "userId", type = Long::class, required = true)],
@@ -275,7 +278,7 @@ internal class UserRoutes(
       OpenApiResponse("204", description = "Privileges updated"),
       OpenApiResponse("400", description = "Invalid request or userId"),
       OpenApiResponse("401", description = "Unauthorized"),
-      OpenApiResponse("403", description = "Forbidden"),
+      OpenApiResponse("403", description = "Forbidden (system account)"),
       OpenApiResponse("404", description = "User not found"),
     ],
   )
@@ -290,7 +293,7 @@ internal class UserRoutes(
     path = "/api/v1/users/{userId}/state",
     methods = [HttpMethod.PATCH],
     summary = "Update account active state",
-    description = "Requires MANAGE_USERS_WRITE permission.",
+    description = "Requires MANAGE_USERS_WRITE permission. Cannot modify own account or system accounts.",
     tags = ["Users"],
     security = [OpenApiSecurity(name = "SessionHeaderAuth")],
     pathParams = [OpenApiParam(name = "userId", type = Long::class, required = true)],
@@ -302,12 +305,13 @@ internal class UserRoutes(
       OpenApiResponse("204", description = "Account state updated"),
       OpenApiResponse("400", description = "Invalid request or userId"),
       OpenApiResponse("401", description = "Unauthorized"),
-      OpenApiResponse("403", description = "Forbidden"),
+      OpenApiResponse("403", description = "Forbidden (self-action or system account)"),
       OpenApiResponse("404", description = "User not found"),
     ],
   )
   private fun updateAccountState(ctx: Context) {
     val userId = ctx.parseUserId()
+    val actor = ctx.requireAuthenticatedUser()
     val request = ctx.bodyAsClass<UpdateAccountStateRequest>()
     runService {
       userService.updateAccountState(actorUserId = actor.id, targetUserId = userId, isActive = request.isActive)
@@ -319,7 +323,7 @@ internal class UserRoutes(
     path = "/api/v1/users/{userId}",
     methods = [HttpMethod.DELETE],
     summary = "Delete user",
-    description = "Requires MANAGE_USERS_WRITE permission.",
+    description = "Requires MANAGE_USERS_WRITE permission. Cannot delete own account or system accounts.",
     tags = ["Users"],
     security = [OpenApiSecurity(name = "SessionHeaderAuth")],
     pathParams = [OpenApiParam(name = "userId", type = Long::class, required = true)],
@@ -327,7 +331,7 @@ internal class UserRoutes(
       OpenApiResponse("204", description = "User deleted"),
       OpenApiResponse("400", description = "Invalid userId"),
       OpenApiResponse("401", description = "Unauthorized"),
-      OpenApiResponse("403", description = "Forbidden"),
+      OpenApiResponse("403", description = "Forbidden (self-action or system account)"),
       OpenApiResponse("404", description = "User not found"),
     ],
   )
@@ -342,7 +346,7 @@ internal class UserRoutes(
     path = "/api/v1/users/{userId}/revoke-password",
     methods = [HttpMethod.POST],
     summary = "Revoke user password",
-    description = "Requires MANAGE_USERS_WRITE permission.",
+    description = "Requires MANAGE_USERS_WRITE permission. Cannot revoke own password or system accounts.",
     tags = ["Users"],
     security = [OpenApiSecurity(name = "SessionHeaderAuth")],
     pathParams = [OpenApiParam(name = "userId", type = Long::class, required = true)],
@@ -350,7 +354,7 @@ internal class UserRoutes(
       OpenApiResponse("200", content = [OpenApiContent(from = RevokePasswordResponse::class)]),
       OpenApiResponse("400", description = "Invalid userId"),
       OpenApiResponse("401", description = "Unauthorized"),
-      OpenApiResponse("403", description = "Forbidden"),
+      OpenApiResponse("403", description = "Forbidden (self-action or system account)"),
       OpenApiResponse("404", description = "User not found"),
     ],
   )
