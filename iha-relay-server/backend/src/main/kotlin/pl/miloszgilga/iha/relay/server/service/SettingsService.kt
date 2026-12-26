@@ -1,40 +1,43 @@
 package pl.miloszgilga.iha.relay.server.service
 
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserRepository
-import pl.miloszgilga.iha.relay.server.http.route.AccountSettingsDto
-import pl.miloszgilga.iha.relay.server.http.route.SystemSettingsDto
-import pl.miloszgilga.iha.relay.server.http.route.UpdateAccountSettingsRequest
-import pl.miloszgilga.iha.relay.server.http.route.UpdateSystemSettingsRequest
+
+internal data class AccountSettings(
+  val omitDefaultPasswordCheck: Boolean,
+)
+
+// TODO: add some system settings
+internal class SystemSettings
 
 internal interface SettingsService {
-  fun getAccountSettings(userId: Long, username: String): AccountSettingsDto
+  fun getAccountSettings(userId: Long, username: String): AccountSettings
 
-  fun updateAccountSettings(userId: Long, request: UpdateAccountSettingsRequest): Boolean
+  fun updateAccountSettings(userId: Long, omitDefaultPasswordCheck: Boolean): Boolean
 
-  fun getSystemSettings(): SystemSettingsDto
+  fun getSystemSettings(): SystemSettings
 
-  fun updateSystemSettings(userId: Long, request: UpdateSystemSettingsRequest)
+  fun updateSystemSettings(userId: Long)
 }
 
 internal class SettingsServiceImpl(private val userRepository: UserRepository) : SettingsService {
-  override fun getAccountSettings(userId: Long, username: String): AccountSettingsDto {
+  override fun getAccountSettings(userId: Long, username: String): AccountSettings {
     val omitDefaultPasswordCheck = userRepository.getDoNotCheckPassword(userId)
-    return AccountSettingsDto(omitDefaultPasswordCheck = omitDefaultPasswordCheck)
+    return AccountSettings(omitDefaultPasswordCheck = omitDefaultPasswordCheck)
   }
 
-  override fun updateAccountSettings(userId: Long, request: UpdateAccountSettingsRequest): Boolean {
+  override fun updateAccountSettings(userId: Long, omitDefaultPasswordCheck: Boolean): Boolean {
     return userRepository.setDoNotCheckPassword(
       userId = userId,
-      doNotCheckPassword = request.omitDefaultPasswordCheck,
+      doNotCheckPassword = omitDefaultPasswordCheck,
     )
   }
 
-  override fun getSystemSettings(): SystemSettingsDto {
+  override fun getSystemSettings(): SystemSettings {
     // TODO: add some system settings
-    return SystemSettingsDto()
+    return SystemSettings()
   }
 
-  override fun updateSystemSettings(userId: Long, request: UpdateSystemSettingsRequest) {
+  override fun updateSystemSettings(userId: Long) {
     // TODO: add some system settings
   }
 }

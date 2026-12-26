@@ -19,7 +19,9 @@ import pl.miloszgilga.iha.relay.server.http.protectedGet
 import pl.miloszgilga.iha.relay.server.http.protectedPost
 import pl.miloszgilga.iha.relay.server.http.requireAuthenticatedUser
 import pl.miloszgilga.iha.relay.server.security.Permission
+import pl.miloszgilga.iha.relay.server.service.AccountSettings
 import pl.miloszgilga.iha.relay.server.service.SettingsService
+import pl.miloszgilga.iha.relay.server.service.SystemSettings
 
 internal data class AccountSettingsDto(
   val omitDefaultPasswordCheck: Boolean,
@@ -66,9 +68,9 @@ internal class SettingsRoutes(
   )
   private fun getAccountSettings(ctx: Context) {
     val user = ctx.requireAuthenticatedUser()
-    val response = settingsService.getAccountSettings(user.id, user.username)
+    val settings = settingsService.getAccountSettings(user.id, user.username)
     ctx.status(HttpStatus.OK)
-    ctx.json(response)
+    ctx.json(settings.toDto())
   }
 
   @OpenApi(
@@ -86,9 +88,9 @@ internal class SettingsRoutes(
   )
   private fun getSystemSettings(ctx: Context) {
     ctx.requireAuthenticatedUser()
-    val response = settingsService.getSystemSettings()
+    val settings = settingsService.getSystemSettings()
     ctx.status(HttpStatus.OK)
-    ctx.json(response)
+    ctx.json(settings.toDto())
   }
 
   @OpenApi(
@@ -111,7 +113,10 @@ internal class SettingsRoutes(
   private fun updateAccountSettings(ctx: Context) {
     val user = ctx.requireAuthenticatedUser()
     val request = ctx.bodyAsClass<UpdateAccountSettingsRequest>()
-    val updated = settingsService.updateAccountSettings(user.id, request)
+    val updated = settingsService.updateAccountSettings(
+      userId = user.id,
+      omitDefaultPasswordCheck = request.omitDefaultPasswordCheck,
+    )
     if (!updated) {
       throw InternalServerErrorApiException(
         code = ApiErrorCode.INTERNAL_ERROR,
@@ -141,8 +146,14 @@ internal class SettingsRoutes(
   )
   private fun updateSystemSettings(ctx: Context) {
     val user = ctx.requireAuthenticatedUser()
-    val request = ctx.bodyAsClass<UpdateSystemSettingsRequest>()
-    settingsService.updateSystemSettings(user.id, request)
+    ctx.bodyAsClass<UpdateSystemSettingsRequest>()
+    settingsService.updateSystemSettings(user.id)
     ctx.status(HttpStatus.NO_CONTENT)
   }
 }
+
+private fun AccountSettings.toDto(): AccountSettingsDto = AccountSettingsDto(
+  omitDefaultPasswordCheck = omitDefaultPasswordCheck,
+)
+
+private fun SystemSettings.toDto(): SystemSettingsDto = SystemSettingsDto()
