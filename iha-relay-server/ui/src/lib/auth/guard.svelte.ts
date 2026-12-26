@@ -1,25 +1,22 @@
-import { ROUTES, type NavItem } from '#lib/auth/routes.ts';
+import { ROUTES, type AppRouteId, type NavItem } from '#lib/auth/routes.ts';
 import { canAccessPath, refreshSession, session, signOut } from '#lib/auth/session.svelte.ts';
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 
-type RouteKey = keyof typeof ROUTES;
+const ROUTE_ID_TO_PATH = Object.fromEntries(
+  Object.values(ROUTES).map((route) => [route.routeId, route.path])
+) as Record<AppRouteId, string>;
 
-type AppRouteId = (typeof ROUTES)[RouteKey]['routeId'];
-
-const APP_NAV_ITEMS: readonly NavItem[] = [ROUTES.dashboard, ROUTES.eventLogs, ROUTES.users, ROUTES.settings];
-
-const ROUTE_ID_TO_PATH = Object.fromEntries(Object.values(ROUTES).map((r) => [r.routeId, r.path])) as Record<
-  AppRouteId,
-  string
->;
+function getAppNavItems(): NavItem[] {
+  return Object.values(ROUTES).filter((route): route is NavItem => route.routeId.startsWith('/(app)/'));
+}
 
 export function toNavHref(item: NavItem): string {
   return resolve(item.routeId);
 }
 
 export function getVisibleNavItems(allowedPatterns: readonly string[]): NavItem[] {
-  return APP_NAV_ITEMS.filter((item) => canAccessPath(item.path, allowedPatterns));
+  return getAppNavItems().filter((item) => canAccessPath(item.path, allowedPatterns));
 }
 
 function resolveGuardTarget(pathname: string): AppRouteId | null {
