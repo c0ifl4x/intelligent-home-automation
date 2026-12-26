@@ -119,7 +119,7 @@ internal interface UserSqlObject {
       END
     FROM _users
     WHERE username = :username
-    """,
+    """
   )
   fun mustChangePassword(username: String): Boolean?
 
