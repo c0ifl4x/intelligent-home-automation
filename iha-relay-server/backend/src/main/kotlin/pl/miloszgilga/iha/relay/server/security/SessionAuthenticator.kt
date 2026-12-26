@@ -1,10 +1,9 @@
-package pl.miloszgilga.iha.relay.server.http
+package pl.miloszgilga.iha.relay.server.security
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import pl.miloszgilga.iha.relay.server.db.core.repository.SessionRepository
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
-import pl.miloszgilga.iha.relay.server.security.Permission
-import pl.miloszgilga.iha.relay.server.security.PermissionManager
+import pl.miloszgilga.iha.relay.server.orThrow
 import java.time.Instant
 import javax.security.auth.login.LoginException
 

@@ -6,11 +6,17 @@ import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
 import pl.miloszgilga.iha.relay.server.http.exception.ApiErrorCode
 import pl.miloszgilga.iha.relay.server.http.exception.ForbiddenApiException
 import pl.miloszgilga.iha.relay.server.http.exception.UnauthorizedApiException
+import pl.miloszgilga.iha.relay.server.orThrow
 import pl.miloszgilga.iha.relay.server.security.Permission
 import pl.miloszgilga.iha.relay.server.security.PermissionManager
+import pl.miloszgilga.iha.relay.server.security.SessionAuthenticator
 import javax.security.auth.login.LoginException
 
 private val log = KotlinLogging.logger {}
+
+private const val ATTR_SESSION_ID = "http.session.id"
+private const val ATTR_AUTH_USER = "http.authenticated.user"
+private const val ATTR_USER_PERMISSIONS = "http.authenticated.permissions"
 
 internal class HttpSessionAuth(
   private val authenticator: SessionAuthenticator,
@@ -65,3 +71,9 @@ internal class HttpSessionAuth(
     }
   }
 }
+
+internal fun Context.requireAuthenticatedUser(): UserDetails =
+  attribute<UserDetails>(ATTR_AUTH_USER).orThrow { UnauthorizedApiException(ApiErrorCode.SESSION_INVALID) }
+
+internal fun Context.sessionId(): String =
+  attribute<String>(ATTR_SESSION_ID).orThrow { throw UnauthorizedApiException(ApiErrorCode.SESSION_INVALID) }

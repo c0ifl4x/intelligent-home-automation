@@ -8,10 +8,10 @@ import io.javalin.websocket.WsContext
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
 import pl.miloszgilga.iha.relay.server.http.SID_COOKIE_NAME
 import pl.miloszgilga.iha.relay.server.http.SID_HEADER_NAME
-import pl.miloszgilga.iha.relay.server.http.SessionAuthenticator
 import pl.miloszgilga.iha.relay.server.http.flattenPayload
 import pl.miloszgilga.iha.relay.server.security.Permission
 import pl.miloszgilga.iha.relay.server.security.PermissionManager
+import pl.miloszgilga.iha.relay.server.security.SessionAuthenticator
 import java.util.UUID
 import javax.security.auth.login.LoginException
 
