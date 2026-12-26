@@ -4,6 +4,8 @@ import org.slf4j.bridge.SLF4JBridgeHandler
 import pl.miloszgilga.iha.relay.server.bootstrap.LifecycleManager
 import pl.miloszgilga.iha.relay.server.config.AppConfig
 import pl.miloszgilga.iha.relay.server.db.core.SQLiteConnectionPool
+import pl.miloszgilga.iha.relay.server.db.core.repository.ActivationTokenRepository
+import pl.miloszgilga.iha.relay.server.db.core.repository.JdbiActivationTokenRepository
 import pl.miloszgilga.iha.relay.server.db.core.repository.JdbiPairedDeviceRepository
 import pl.miloszgilga.iha.relay.server.db.core.repository.JdbiSessionRepository
 import pl.miloszgilga.iha.relay.server.db.core.repository.JdbiUserRepository
@@ -14,10 +16,10 @@ import pl.miloszgilga.iha.relay.server.db.metrics.DuckDbConnectionPool
 import pl.miloszgilga.iha.relay.server.db.metrics.EnvMetricBatchWriter
 import pl.miloszgilga.iha.relay.server.http.HttpService
 import pl.miloszgilga.iha.relay.server.http.HttpSessionAuth
-import pl.miloszgilga.iha.relay.server.http.SessionAuthenticator
 import pl.miloszgilga.iha.relay.server.http.route.AuthRoutes
 import pl.miloszgilga.iha.relay.server.http.route.DashboardRoutes
 import pl.miloszgilga.iha.relay.server.http.route.ServerInfoRoutes
+import pl.miloszgilga.iha.relay.server.http.route.SessionRoutes
 import pl.miloszgilga.iha.relay.server.http.route.SettingsRoutes
 import pl.miloszgilga.iha.relay.server.http.route.UserRoutes
 import pl.miloszgilga.iha.relay.server.http.ws.DoorbellModeSetHandler
@@ -37,6 +39,7 @@ import pl.miloszgilga.iha.relay.server.net.NetworkProvider
 import pl.miloszgilga.iha.relay.server.security.ExpiredSessionRemoval
 import pl.miloszgilga.iha.relay.server.security.PasswordManager
 import pl.miloszgilga.iha.relay.server.security.Permission
+import pl.miloszgilga.iha.relay.server.security.SessionAuthenticator
 import pl.miloszgilga.iha.relay.server.security.defaultCleanupInterval
 import pl.miloszgilga.iha.relay.server.security.permissionManagerOf
 import pl.miloszgilga.iha.relay.server.service.AuthServiceImpl
@@ -68,6 +71,7 @@ fun main() {
     ).startManaged()
 
     val sessionRepository: SessionRepository = JdbiSessionRepository(corePool)
+    val activationTokenRepository: ActivationTokenRepository = JdbiActivationTokenRepository(corePool)
     val userRepository: UserRepository = JdbiUserRepository(corePool)
     val pairedDeviceRepository: PairedDeviceRepository = JdbiPairedDeviceRepository(corePool)
 
@@ -128,12 +132,18 @@ fun main() {
         ),
         ServerInfoRoutes(),
         AuthRoutes(
-          authService = AuthServiceImpl(passwordManager, userRepository, sessionRepository, sessionAuthenticator),
+          authService = AuthServiceImpl(
+            passwordManager,
+            userRepository,
+            sessionRepository,
+            activationTokenRepository,
+            sessionAuthenticator
+          ),
           permissionManager = permissionManager,
           sessionAuth = sessionAuth,
         ),
         UserRoutes(
-          userService = UserServiceImpl(userRepository, permissionManager),
+          userService = UserServiceImpl(userRepository, activationTokenRepository, permissionManager),
           sessionAuth = sessionAuth,
         ),
         SettingsRoutes(

@@ -1,16 +1,13 @@
 package pl.miloszgilga.iha.relay.server.service
 
 import io.github.oshai.kotlinlogging.KotlinLogging
+import pl.miloszgilga.iha.relay.server.db.core.repository.ActivationTokenRepository
 import pl.miloszgilga.iha.relay.server.db.core.repository.SessionRepository
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserRepository
-import pl.miloszgilga.iha.relay.server.http.SessionAuthenticator
-import pl.miloszgilga.iha.relay.server.http.exception.ApiErrorCode
-import pl.miloszgilga.iha.relay.server.http.exception.InternalServerErrorApiException
-import pl.miloszgilga.iha.relay.server.http.exception.NotFoundApiException
-import pl.miloszgilga.iha.relay.server.http.exception.UnauthorizedApiException
-import pl.miloszgilga.iha.relay.server.http.orThrow
 import pl.miloszgilga.iha.relay.server.security.PasswordManager
+import pl.miloszgilga.iha.relay.server.security.SessionAuthenticator
+import pl.miloszgilga.iha.relay.server.security.hashActivationToken
 import pl.miloszgilga.iha.relay.server.security.hashPassword
 import java.time.Instant
 import java.util.UUID
@@ -19,7 +16,7 @@ import javax.security.auth.login.LoginException
 private val log = KotlinLogging.logger {}
 
 internal interface AuthService {
-  fun login(username: String, password: String, ttlSeconds: Long): Pair<String, Boolean>
+  fun login(username: String, password: String, ttlSeconds: Long, userAgent: String? = null): Pair<String, Boolean>
 
   fun logout(sessionId: String?)
 
@@ -31,44 +28,44 @@ internal interface AuthService {
     username: String,
     currentPassword: String,
     newPassword: String,
-    repeatNewPassword: String
+    repeatNewPassword: String,
   )
 
   fun keepPassword(userId: Long, doNotCheck: Boolean)
+
+  fun activateAccount(
+    token: String,
+    newPassword: String,
+    repeatNewPassword: String,
+    sessionTtlSeconds: Long,
+    userAgent: String? = null,
+  ): Pair<String, Boolean>
 }
 
 internal class AuthServiceImpl(
   private val passwordManager: PasswordManager,
   private val userRepository: UserRepository,
   private val sessionRepository: SessionRepository,
+  private val activationTokenRepository: ActivationTokenRepository,
   private val authenticator: SessionAuthenticator,
 ) : AuthService {
-  override fun login(username: String, password: String, ttlSeconds: Long): Pair<String, Boolean> {
-    passwordManager.verify(username, password)
-      .takeIf { it }
-      .orThrow { UnauthorizedApiException(ApiErrorCode.INVALID_CREDENTIALS) }
 
-    val userId = userRepository
-      .getUserId(username)
-      .orThrow { UnauthorizedApiException(ApiErrorCode.INVALID_CREDENTIALS) }
-
-    val sessionToken = UUID.randomUUID().toString()
-    val expiresAt = Instant.now().plusSeconds(ttlSeconds)
-
-    sessionRepository.createSession(sessionToken, userId, expiresAt)
-      .takeIf { it }
-      .orThrow { InternalServerErrorApiException(ApiErrorCode.SESSION_CREATE_FAILED) }
-
-    // null if user not exists yet, impossible state here, user must exist
+  override fun login(username: String, password: String, ttlSeconds: Long, userAgent: String?): Pair<String, Boolean> {
+    val user = requireActiveUser(username) { throw InvalidCredentialsException() }
+    if (!passwordManager.verify(username, password)) {
+      throw InvalidCredentialsException()
+    }
+    val sessionToken =
+      openSession(userId = user.id, now = Instant.now(), ttlSeconds = ttlSeconds, userAgent = userAgent)
     val mustChangePassword = userRepository.mustChangePassword(username) ?: false
     return sessionToken to mustChangePassword
   }
 
   override fun logout(sessionId: String?) {
-    val validSessionId = sessionId.orThrow { NotFoundApiException(ApiErrorCode.SESSION_NOT_FOUND) }
-    sessionRepository.destroySession(validSessionId)
-      .takeIf { it }
-      .orThrow { InternalServerErrorApiException(ApiErrorCode.SESSION_DESTROY_FAILED) }
+    val validSessionId = sessionId?.takeIf { it.isNotBlank() } ?: throw SessionNotFoundException()
+    if (!sessionRepository.destroySession(validSessionId)) {
+      throw SessionOperationException(reason = "session_destroy_failed")
+    }
   }
 
   override fun currentUser(headerToken: String?, cookieToken: String?, renewTtlSeconds: Long): UserDetails? =
@@ -95,27 +92,27 @@ internal class AuthServiceImpl(
   override fun passwordStatus(username: String): Boolean = userRepository.mustChangePassword(username)
     ?: run {
       log.warn { "Password status check rejected - user not found: $username" }
-      throw UnauthorizedApiException(ApiErrorCode.SESSION_INVALID)
+      throw SessionInvalidException()
     }
 
   override fun changePassword(
     username: String,
     currentPassword: String,
     newPassword: String,
-    repeatNewPassword: String
+    repeatNewPassword: String,
   ) {
+    ensurePasswordsMatch(newPassword, repeatNewPassword)
     if (!passwordManager.verify(username, currentPassword)) {
       log.warn { "Password change rejected for '$username': incorrect current password" }
-      throw UnauthorizedApiException(ApiErrorCode.INVALID_CREDENTIALS)
+      throw InvalidCredentialsException()
     }
-    val hashedNewPassword = newPassword.hashPassword()
     val updated = userRepository.updateUserPassword(
       username = username,
-      newHashedPassword = hashedNewPassword,
+      newHashedPassword = newPassword.hashPassword(),
       defaultPassword = false,
     )
     if (!updated) {
-      throw InternalServerErrorApiException(ApiErrorCode.PASSWORD_CHANGE_FAILED)
+      throw PasswordChangeFailedException()
     }
     passwordManager.onPasswordChanged(username)
   }
@@ -123,7 +120,75 @@ internal class AuthServiceImpl(
   override fun keepPassword(userId: Long, doNotCheck: Boolean) {
     val updated = userRepository.setDoNotCheckPassword(userId, doNotCheck)
     if (!updated) {
-      throw InternalServerErrorApiException(ApiErrorCode.PASSWORD_CHANGE_FAILED)
+      throw PasswordChangeFailedException(reason = "password_policy_update_failed")
     }
+  }
+
+  override fun activateAccount(
+    token: String,
+    newPassword: String,
+    repeatNewPassword: String,
+    sessionTtlSeconds: Long,
+    userAgent: String?,
+  ): Pair<String, Boolean> {
+    ensurePasswordsMatch(newPassword, repeatNewPassword)
+    val now = Instant.now()
+    val record = activationTokenRepository.findValidToken(hashActivationToken(token), now.toEpochMilli())
+      ?: throw InvalidActivationTokenException()
+
+    val user = requireActiveUser(record.userId) { throw InvalidActivationTokenException() }
+    if (!activationTokenRepository.consumeToken(record.id, now.toEpochMilli())) {
+      throw InvalidActivationTokenException()
+    }
+
+    val updated = userRepository.updateUserPasswordById(
+      userId = user.id,
+      newHashedPassword = newPassword.hashPassword(),
+      defaultPassword = false,
+    )
+    if (!updated) {
+      throw PasswordChangeFailedException()
+    }
+    passwordManager.onPasswordChanged(user.username)
+
+    val sessionToken = openSession(userId = user.id, now = now, ttlSeconds = sessionTtlSeconds, userAgent = userAgent)
+    return sessionToken to false
+  }
+
+  private fun ensurePasswordsMatch(newPassword: String, repeatNewPassword: String) {
+    if (newPassword != repeatNewPassword) {
+      throw PasswordMismatchException()
+    }
+  }
+
+  private inline fun requireActiveUser(lookup: () -> UserDetails?, onMissing: () -> Nothing): UserDetails {
+    val user = lookup() ?: onMissing()
+    if (!user.isActive) {
+      throw AccountInactiveException()
+    }
+    return user
+  }
+
+  private fun requireActiveUser(username: String, onMissing: () -> Nothing): UserDetails =
+    requireActiveUser({ userRepository.getUserDetails(username) }, onMissing)
+
+  private fun requireActiveUser(userId: Long, onMissing: () -> Nothing): UserDetails =
+    requireActiveUser({ userRepository.getUserDetails(userId) }, onMissing)
+
+  private fun openSession(userId: Long, now: Instant, ttlSeconds: Long, userAgent: String?): String {
+    val sessionToken = UUID.randomUUID().toString()
+    val expiresAt = now.plusSeconds(ttlSeconds)
+    if (
+      !sessionRepository.createSession(
+        sessionId = sessionToken,
+        userId = userId,
+        createdAt = now,
+        expiresAt = expiresAt,
+        userAgent = userAgent,
+      )
+    ) {
+      throw SessionOperationException(reason = "session_create_failed")
+    }
+    return sessionToken
   }
 }

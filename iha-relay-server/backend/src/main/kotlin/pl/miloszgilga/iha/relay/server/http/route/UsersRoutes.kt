@@ -28,9 +28,11 @@ import pl.miloszgilga.iha.relay.server.http.protectedPut
 import pl.miloszgilga.iha.relay.server.http.requireAuthenticatedUser
 import pl.miloszgilga.iha.relay.server.http.validate
 import pl.miloszgilga.iha.relay.server.security.Permission
-import pl.miloszgilga.iha.relay.server.security.isValidPassword
+import pl.miloszgilga.iha.relay.server.security.UserValidationRules.USERNAME_MAX
+import pl.miloszgilga.iha.relay.server.security.UserValidationRules.USERNAME_MIN
 import pl.miloszgilga.iha.relay.server.security.isValidUsername
 import pl.miloszgilga.iha.relay.server.service.CreatedUserResult
+import pl.miloszgilga.iha.relay.server.service.PermissionOption
 import pl.miloszgilga.iha.relay.server.service.RevokedPasswordResult
 import pl.miloszgilga.iha.relay.server.service.UserService
 
@@ -70,7 +72,6 @@ internal data class UserPrivilegesResponse(
 
 internal data class CreateUserRequest(
   val username: String?,
-  val password: String? = null,
   val isActive: Boolean = true,
   val privileges: List<String> = emptyList(),
 ) : Validatable {
@@ -85,14 +86,11 @@ internal data class CreateUserRequest(
       rule(
         selector = { it.username },
         code = ApiErrorCode.INVALID_BODY,
-        details = mapOf("field" to "username", "pattern" to "3-20 lowercase alphanumeric"),
+        details = mapOf(
+          "field" to "username",
+          "pattern" to "${USERNAME_MIN}-${USERNAME_MAX} lowercase alphanumeric",
+        ),
         predicate = { it == null || it.isValidUsername() },
-      )
-      rule(
-        selector = { it.password },
-        code = ApiErrorCode.PASSWORD_TOO_WEAK,
-        details = mapOf("field" to "password", "minLength" to "8", "maxLength" to "40"),
-        predicate = { it.isNullOrBlank() || it.isValidPassword() },
       )
     }
   }
@@ -103,12 +101,28 @@ internal data class CreateUserResponse(
   val username: String,
   val isActive: Boolean,
   val permissionsMask: Long,
-  val generatedPassword: String?,
+  val activationToken: String,
+  val activationUrl: String,
+  val activationExpiresAt: String,
 )
 
 internal data class UpdateUserPrivilegesRequest(
   val privileges: List<String> = emptyList(),
-)
+) : Validatable {
+  override fun validate() {
+    validate {
+      rule(
+        selector = { it.privileges },
+        code = ApiErrorCode.INVALID_BODY,
+        details = mapOf("field" to "privileges", "reason" to "unknown_permission"),
+        predicate = { privileges ->
+          val known = Permission.entries.mapTo(hashSetOf()) { it.name }
+          privileges.all { it.trim().uppercase() in known }
+        },
+      )
+    }
+  }
+}
 
 internal data class UpdateAccountStateRequest(
   val isActive: Boolean,
@@ -117,8 +131,10 @@ internal data class UpdateAccountStateRequest(
 internal data class RevokePasswordResponse(
   val userId: Long,
   val username: String,
-  val generatedPassword: String,
   val mustChangePassword: Boolean,
+  val activationToken: String,
+  val activationUrl: String,
+  val activationExpiresAt: String,
 )
 
 internal class UserRoutes(
@@ -189,7 +205,7 @@ internal class UserRoutes(
   private fun listPermissionOptions(ctx: Context) {
     val options = runService { userService.getPermissionOptions() }
     ctx.status(HttpStatus.OK)
-    ctx.json(options)
+    ctx.json(options.map { it.toDto() })
   }
 
   @OpenApi(
@@ -229,7 +245,9 @@ internal class UserRoutes(
         username = result.user.username,
         isActive = result.user.isActive,
         permissionsMask = result.user.permissionsMask,
-        generatedPassword = result.generatedPassword,
+        activationToken = result.activationToken,
+        activationUrl = buildActivationUrl(result.activationToken),
+        activationExpiresAt = result.activationExpiresAt.toString(),
       ),
     )
   }
@@ -370,11 +388,15 @@ internal class UserRoutes(
       RevokePasswordResponse(
         userId = result.userId,
         username = result.username,
-        generatedPassword = result.generatedPassword,
         mustChangePassword = true,
+        activationToken = result.activationToken,
+        activationUrl = buildActivationUrl(result.activationToken),
+        activationExpiresAt = result.activationExpiresAt.toString(),
       ),
     )
   }
+
+  private fun buildActivationUrl(token: String): String = "activate#token=$token"
 }
 
 private fun Context.parseUserId(): Long =
@@ -389,4 +411,12 @@ private fun UserDetails.toDto(): UserSummaryDto = UserSummaryDto(
   isActive = isActive,
   permissionsMask = permissionsMask,
   isSystemAccount = isSystemAccount,
+)
+
+private fun PermissionOption.toDto(): PermissionOptionDto = PermissionOptionDto(
+  name = name,
+  bitmask = bitmask,
+  bit = bit,
+  isAdmin = isAdmin,
+  enabled = enabled,
 )

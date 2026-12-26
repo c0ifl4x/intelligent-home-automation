@@ -34,6 +34,8 @@ import pl.miloszgilga.iha.relay.server.http.validate
 import pl.miloszgilga.iha.relay.server.security.Permission
 import pl.miloszgilga.iha.relay.server.security.PermissionManager
 import pl.miloszgilga.iha.relay.server.security.ResourceAccessDto
+import pl.miloszgilga.iha.relay.server.security.UserValidationRules.PASSWORD_MAX
+import pl.miloszgilga.iha.relay.server.security.UserValidationRules.PASSWORD_MIN
 import pl.miloszgilga.iha.relay.server.security.isValidPassword
 import pl.miloszgilga.iha.relay.server.service.AuthService
 
@@ -110,7 +112,11 @@ internal data class ChangePasswordRequest(
       rule(
         selector = { it.newPassword },
         code = ApiErrorCode.PASSWORD_TOO_WEAK,
-        details = mapOf("field" to "newPassword", "minLength" to "8", "maxLength" to "40"),
+        details = mapOf(
+          "field" to "newPassword",
+          "minLength" to PASSWORD_MIN.toString(),
+          "maxLength" to PASSWORD_MAX.toString(),
+        ),
         predicate = { it != null && it.isValidPassword() },
       )
       crossRule(
@@ -135,6 +141,50 @@ internal data class PasswordPolicyStatusResponse(
   val mustChangePassword: Boolean,
 )
 
+internal data class ActivateAccountRequest(
+  val token: String?,
+  val newPassword: String?,
+  val repeatNewPassword: String?,
+) : Validatable {
+  override fun validate() {
+    validate {
+      rule(
+        selector = { it.token },
+        code = ApiErrorCode.INVALID_BODY,
+        details = mapOf("field" to "token"),
+        predicate = { !it.isNullOrBlank() },
+      )
+      rule(
+        selector = { it.newPassword },
+        code = ApiErrorCode.INVALID_BODY,
+        details = mapOf("field" to "newPassword"),
+        predicate = { !it.isNullOrBlank() },
+      )
+      rule(
+        selector = { it.repeatNewPassword },
+        code = ApiErrorCode.INVALID_BODY,
+        details = mapOf("field" to "repeatNewPassword"),
+        predicate = { it != null },
+      )
+      rule(
+        selector = { it.newPassword },
+        code = ApiErrorCode.PASSWORD_TOO_WEAK,
+        details = mapOf(
+          "field" to "newPassword",
+          "minLength" to PASSWORD_MIN.toString(),
+          "maxLength" to PASSWORD_MAX.toString(),
+        ),
+        predicate = { it != null && it.isValidPassword() },
+      )
+      crossRule(
+        code = ApiErrorCode.PASSWORD_MISMATCH,
+        details = mapOf("field" to "repeatNewPassword"),
+        predicate = { it.newPassword == it.repeatNewPassword },
+      )
+    }
+  }
+}
+
 internal class AuthRoutes(
   private val authService: AuthService,
   private val permissionManager: PermissionManager<Permission>,
@@ -146,6 +196,7 @@ internal class AuthRoutes(
       post("/login", ::login)
       get("/me", ::me)
       protectedDelete("/logout", sessionAuth, handler = ::logout)
+      post("/activate", ::activateAccount)
       path("/password") {
         protectedGet("/status", sessionAuth, handler = ::passwordStatus)
         protectedPost("", sessionAuth, handler = ::changePassword)
@@ -240,6 +291,46 @@ internal class AuthRoutes(
     runService { authService.logout(sessionId) }
     ctx.clearSessionCookie()
     ctx.status(HttpStatus.NO_CONTENT)
+  }
+
+  @OpenApi(
+    path = "/api/v1/auth/activate",
+    methods = [HttpMethod.POST],
+    summary = "Activate account and set initial password",
+    tags = ["Auth"],
+    security = [],
+    requestBody = OpenApiRequestBody(
+      required = true,
+      content = [OpenApiContent(from = ActivateAccountRequest::class)],
+    ),
+    responses = [
+      OpenApiResponse("200", content = [OpenApiContent(from = LoginResponse::class)]),
+      OpenApiResponse("400", description = "Validation error"),
+      OpenApiResponse("401", description = "Invalid, expired, or already used token"),
+      OpenApiResponse("403", description = "Account inactive"),
+    ],
+  )
+  private fun activateAccount(ctx: Context) {
+    val request = ctx.bodyAsClass<ActivateAccountRequest>().also { it.validate() }
+    ctx.applyNoStoreHeaders()
+    val (sessionToken, mustChangePassword) = runService {
+      authService.activateAccount(
+        token = requireNotNull(request.token).trim(),
+        newPassword = requireNotNull(request.newPassword),
+        repeatNewPassword = requireNotNull(request.repeatNewPassword),
+        sessionTtlSeconds = sessionAuth.sessionTtlSec,
+        userAgent = ctx.userAgent()
+      )
+    }
+    ctx.setSessionCookie(sessionToken, sessionAuth.sessionTtlSecAsInt)
+    ctx.status(HttpStatus.OK)
+    ctx.json(
+      LoginResponse(
+        headerName = SID_HEADER_NAME,
+        sessionId = sessionToken,
+        mustChangePassword = mustChangePassword,
+      ),
+    )
   }
 
   @OpenApi(
