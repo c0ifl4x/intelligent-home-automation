@@ -2,7 +2,7 @@
   import { isApiError } from '#lib/api/client.ts';
   import { authApi } from '#lib/api/route/auth.ts';
   import { refreshSession, session } from '#lib/auth/session.svelte.ts';
-  import AuthFormTile from '#lib/components/AuthFormTile.svelte';
+  import AuthFormTile from '#lib/components/auth/AuthFormTile.svelte';
   import PageTitle from '#lib/components/PageTitle.svelte';
   import { createForm } from '#lib/forms/create-form.svelte.ts';
   import { Button, Checkbox, Form, PasswordInput, Stack, Tile } from 'carbon-components-svelte';

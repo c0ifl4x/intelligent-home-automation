@@ -1,7 +1,7 @@
 <script lang="ts">
   import { authApi } from '#lib/api/route/auth.ts';
   import { refreshSession } from '#lib/auth/session.svelte.ts';
-  import AuthFormTile from '#lib/components/AuthFormTile.svelte';
+  import AuthFormTile from '#lib/components/auth/AuthFormTile.svelte';
   import PageTitle from '#lib/components/PageTitle.svelte';
   import { createForm } from '#lib/forms/create-form.svelte.ts';
   import { Button, PasswordInput, TextInput } from 'carbon-components-svelte';

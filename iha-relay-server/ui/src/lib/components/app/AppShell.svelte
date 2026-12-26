@@ -14,6 +14,7 @@
     HeaderPanelLink,
     HeaderPanelLinks,
     HeaderUtilities,
+    Modal,
     Row
   } from 'carbon-components-svelte';
   import Menu from 'carbon-icons-svelte/lib/Menu.svelte';
@@ -24,6 +25,8 @@
 
   let isMenuOpen = $state(false);
   let isDesktopNav = $state(false);
+  let isLogoutModalOpen = $state(false);
+  let isLoggingOut = $state(false);
   const visibleNavItems = $derived(getVisibleNavItems(session.allowedPatterns));
 
   $effect(() => {
@@ -43,6 +46,25 @@
     void page.url.pathname;
     isMenuOpen = false;
   });
+
+  function closeLogoutModal(): void {
+    if (!isLoggingOut) {
+      isLogoutModalOpen = false;
+    }
+  }
+
+  async function confirmLogout(): Promise<void> {
+    if (isLoggingOut) {
+      return;
+    }
+    isLoggingOut = true;
+    try {
+      await logoutAndRedirect();
+    } finally {
+      isLoggingOut = false;
+      isLogoutModalOpen = false;
+    }
+  }
 </script>
 
 <Header companyName="IDS" platformName="Relay server">
@@ -52,7 +74,16 @@
     {/each}
   </HeaderNav>
   <HeaderUtilities>
-    <Button kind="ghost" on:click={logoutAndRedirect} size="small">Logout</Button>
+    <Button
+      disabled={isLoggingOut}
+      kind="ghost"
+      on:click={() => {
+        isLogoutModalOpen = true;
+      }}
+      size="small"
+    >
+      Logout
+    </Button>
     {#if !isDesktopNav}
       <HeaderAction bind:isOpen={isMenuOpen} icon={Menu} closeIcon={Menu}>
         <HeaderPanelLinks>
@@ -81,3 +112,17 @@
     </Row>
   </Grid>
 </Content>
+
+<Modal
+  danger
+  modalHeading="Confirm logout"
+  on:click:button--secondary={closeLogoutModal}
+  on:close={closeLogoutModal}
+  on:submit={confirmLogout}
+  open={isLogoutModalOpen}
+  primaryButtonDisabled={isLoggingOut}
+  primaryButtonText={isLoggingOut ? 'Logging out...' : 'Logout'}
+  secondaryButtonText="Cancel"
+>
+  <p>Are you sure you want to end the current session?</p>
+</Modal>
