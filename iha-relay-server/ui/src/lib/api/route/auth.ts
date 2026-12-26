@@ -43,6 +43,12 @@ interface ChangePasswordPayload {
   repeatNewPassword: string;
 }
 
+export interface ActivateAccountPayload {
+  token: string;
+  newPassword: string;
+  repeatNewPassword: string;
+}
+
 const authClient = createApiClient('/api/v1/auth');
 
 export const authApi = {
@@ -56,6 +62,11 @@ export const authApi = {
     authClient.request<void>('/logout', {
       method: 'DELETE',
       ignoreStatuses: [401, 404]
+    }),
+  activate: (payload: ActivateAccountPayload) =>
+    authClient.request<LoginResponse>('/activate', {
+      method: 'POST',
+      json: payload
     }),
   me: () => authClient.request<CurrentUserResponse>('/me'),
   passwordStatus: () => authClient.request<PasswordPolicyStatusResponse>('/password/status'),
