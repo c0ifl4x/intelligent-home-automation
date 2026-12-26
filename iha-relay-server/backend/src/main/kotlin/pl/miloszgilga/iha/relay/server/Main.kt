@@ -43,6 +43,7 @@ import pl.miloszgilga.iha.relay.server.security.SessionAuthenticator
 import pl.miloszgilga.iha.relay.server.security.defaultCleanupInterval
 import pl.miloszgilga.iha.relay.server.security.permissionManagerOf
 import pl.miloszgilga.iha.relay.server.service.AuthServiceImpl
+import pl.miloszgilga.iha.relay.server.service.SessionServiceImpl
 import pl.miloszgilga.iha.relay.server.service.SettingsServiceImpl
 import pl.miloszgilga.iha.relay.server.service.UserServiceImpl
 import kotlin.time.Duration.Companion.milliseconds
@@ -140,6 +141,10 @@ fun main() {
             sessionAuthenticator
           ),
           permissionManager = permissionManager,
+          sessionAuth = sessionAuth,
+        ),
+        SessionRoutes(
+          sessionService = SessionServiceImpl(sessionRepository),
           sessionAuth = sessionAuth,
         ),
         UserRoutes(

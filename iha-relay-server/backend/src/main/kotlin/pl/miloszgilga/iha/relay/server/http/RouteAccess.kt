@@ -21,6 +21,7 @@ internal enum class ProtectedRoutePattern(
   EVENT_LOGS("/event-logs/**", setOf(Permission.ENV_STATUS_READ)),
   USERS("/users/**", setOf(Permission.MANAGE_USERS_READ, Permission.MANAGE_USERS_WRITE)),
   SETTINGS("/settings/**", emptySet()),
+  ACCOUNT("/account/**", emptySet()),
 }
 
 internal fun resolveAccessContract(
