@@ -22,6 +22,7 @@ import pl.miloszgilga.iha.relay.server.http.SID_HEADER_NAME
 import pl.miloszgilga.iha.relay.server.http.Validatable
 import pl.miloszgilga.iha.relay.server.http.clearSessionCookie
 import pl.miloszgilga.iha.relay.server.http.exception.ApiErrorCode
+import pl.miloszgilga.iha.relay.server.http.exception.runService
 import pl.miloszgilga.iha.relay.server.http.protectedDelete
 import pl.miloszgilga.iha.relay.server.http.protectedGet
 import pl.miloszgilga.iha.relay.server.http.protectedPost
@@ -169,12 +170,15 @@ internal class AuthRoutes(
     ],
   )
   private fun login(ctx: Context) {
-    val request = ctx.bodyAsClass<LoginRequest>()
-    val (sessionToken, mustChangePassword) = authService.login(
-      username = requireNotNull(request.username),
-      password = requireNotNull(request.password),
-      ttlSeconds = sessionAuth.sessionTtlSec,
-    )
+    val request = ctx.bodyAsClass<LoginRequest>().also { it.validate() }
+    val (sessionToken, mustChangePassword) = runService {
+      authService.login(
+        username = requireNotNull(request.username).trim(),
+        password = requireNotNull(request.password),
+        ttlSeconds = sessionAuth.sessionTtlSec,
+        userAgent = ctx.userAgent(),
+      )
+    }
     ctx.setSessionCookie(sessionToken, sessionAuth.sessionTtlSecAsInt)
     ctx.status(HttpStatus.OK)
     ctx.json(
@@ -197,11 +201,13 @@ internal class AuthRoutes(
     ],
   )
   private fun me(ctx: Context) {
-    val user = authService.currentUser(
-      headerToken = ctx.header(SID_HEADER_NAME),
-      cookieToken = ctx.cookie(SID_COOKIE_NAME),
-      renewTtlSeconds = sessionAuth.sessionTtlSec,
-    )
+    val user = runService {
+      authService.currentUser(
+        headerToken = ctx.header(SID_HEADER_NAME),
+        cookieToken = ctx.cookie(SID_COOKIE_NAME),
+        renewTtlSeconds = sessionAuth.sessionTtlSec,
+      )
+    }
     val accessContract = resolveAccessContract(user, permissionManager)
     ctx.status(HttpStatus.OK)
     ctx.json(
@@ -229,8 +235,8 @@ internal class AuthRoutes(
     ],
   )
   private fun logout(ctx: Context) {
-    val sessionId = ctx.attribute<String>(ATTR_SESSION_ID)
-    authService.logout(sessionId)
+    val sessionId = ctx.sessionId()
+    runService { authService.logout(sessionId) }
     ctx.clearSessionCookie()
     ctx.status(HttpStatus.NO_CONTENT)
   }
@@ -248,12 +254,9 @@ internal class AuthRoutes(
   )
   private fun passwordStatus(ctx: Context) {
     val user = ctx.requireAuthenticatedUser()
+    val mustChangePassword = runService { authService.passwordStatus(user.username) }
     ctx.status(HttpStatus.OK)
-    ctx.json(
-      PasswordPolicyStatusResponse(
-        mustChangePassword = authService.passwordStatus(user.username),
-      )
-    )
+    ctx.json(PasswordPolicyStatusResponse(mustChangePassword = mustChangePassword))
   }
 
   @OpenApi(
@@ -274,13 +277,15 @@ internal class AuthRoutes(
   )
   private fun changePassword(ctx: Context) {
     val user = ctx.requireAuthenticatedUser()
-    val request = ctx.bodyAsClass<ChangePasswordRequest>()
-    authService.changePassword(
-      username = user.username,
-      currentPassword = requireNotNull(request.currentPassword),
-      newPassword = requireNotNull(request.newPassword),
-      repeatNewPassword = requireNotNull(request.repeatNewPassword),
-    )
+    val request = ctx.bodyAsClass<ChangePasswordRequest>().also { it.validate() }
+    runService {
+      authService.changePassword(
+        username = user.username,
+        currentPassword = requireNotNull(request.currentPassword),
+        newPassword = requireNotNull(request.newPassword),
+        repeatNewPassword = requireNotNull(request.repeatNewPassword),
+      )
+    }
     ctx.status(HttpStatus.NO_CONTENT)
   }
 
@@ -303,7 +308,7 @@ internal class AuthRoutes(
   private fun keepPassword(ctx: Context) {
     val user = ctx.requireAuthenticatedUser()
     val request = ctx.bodyAsClass<KeepPasswordRequest>()
-    authService.keepPassword(user.id, request.doNotCheck)
+    runService { authService.keepPassword(user.id, request.doNotCheck) }
     ctx.status(HttpStatus.NO_CONTENT)
   }
 }

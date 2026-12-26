@@ -18,6 +18,7 @@ import pl.miloszgilga.iha.relay.server.http.RouteRegistrar
 import pl.miloszgilga.iha.relay.server.http.Validatable
 import pl.miloszgilga.iha.relay.server.http.exception.ApiErrorCode
 import pl.miloszgilga.iha.relay.server.http.exception.BadRequestApiException
+import pl.miloszgilga.iha.relay.server.http.exception.runService
 import pl.miloszgilga.iha.relay.server.http.protectedDelete
 import pl.miloszgilga.iha.relay.server.http.protectedGet
 import pl.miloszgilga.iha.relay.server.http.protectedPatch
@@ -152,7 +153,7 @@ internal class UserRoutes(
     ],
   )
   private fun listUsers(ctx: Context) {
-    val (users, permissions) = userService.getUsersOverview()
+    val (users, permissions) = runService { userService.getUsersOverview() }
     ctx.status(HttpStatus.OK)
     ctx.json(
       UsersListResponse(
@@ -184,7 +185,7 @@ internal class UserRoutes(
     ],
   )
   private fun listPermissionOptions(ctx: Context) {
-    val options = userService.getPermissionOptions()
+    val options = runService { userService.getPermissionOptions() }
     ctx.status(HttpStatus.OK)
     ctx.json(options)
   }
@@ -208,13 +209,16 @@ internal class UserRoutes(
     ],
   )
   private fun createUser(ctx: Context) {
-    val request = ctx.bodyAsClass<CreateUserRequest>()
-    val result: CreatedUserResult = userService.createUser(
-      username = requireNotNull(request.username),
-      password = request.password,
-      isActive = request.isActive,
-      privileges = request.privileges,
-    )
+    val request = ctx.bodyAsClass<CreateUserRequest>().also { it.validate() }
+    val username = request.username?.trim().orEmpty()
+    val result: CreatedUserResult = runService {
+      userService.createUser(
+        username = username,
+        isActive = request.isActive,
+        privileges = request.privileges,
+      )
+    }
+    ctx.applyNoStoreHeaders()
     ctx.status(HttpStatus.CREATED)
     ctx.json(
       CreateUserResponse(
@@ -245,12 +249,12 @@ internal class UserRoutes(
   )
   private fun getUserPrivileges(ctx: Context) {
     val userId = ctx.parseUserId()
-    val (user, permissions) = userService.getUserPrivileges(userId)
+    val (user, permissions) = runService { userService.getUserPrivileges(userId) }
     ctx.status(HttpStatus.OK)
     ctx.json(
       UserPrivilegesResponse(
         user = user.toDto(),
-        permissions = permissions,
+        permissions = permissions.map { it.toDto() },
       ),
     )
   }
@@ -277,8 +281,8 @@ internal class UserRoutes(
   )
   private fun updateUserPrivileges(ctx: Context) {
     val userId = ctx.parseUserId()
-    val request = ctx.bodyAsClass<UpdateUserPrivilegesRequest>()
-    userService.updateUserPrivileges(userId, request.privileges)
+    val request = ctx.bodyAsClass<UpdateUserPrivilegesRequest>().also { it.validate() }
+    runService { userService.updateUserPrivileges(userId, request.privileges) }
     ctx.status(HttpStatus.NO_CONTENT)
   }
 
@@ -305,7 +309,9 @@ internal class UserRoutes(
   private fun updateAccountState(ctx: Context) {
     val userId = ctx.parseUserId()
     val request = ctx.bodyAsClass<UpdateAccountStateRequest>()
-    userService.updateAccountState(userId, request.isActive)
+    runService {
+      userService.updateAccountState(actorUserId = actor.id, targetUserId = userId, isActive = request.isActive)
+    }
     ctx.status(HttpStatus.NO_CONTENT)
   }
 
@@ -327,7 +333,8 @@ internal class UserRoutes(
   )
   private fun deleteUser(ctx: Context) {
     val userId = ctx.parseUserId()
-    userService.deleteUser(userId)
+    val actor = ctx.requireAuthenticatedUser()
+    runService { userService.deleteUser(actorUserId = actor.id, targetUserId = userId) }
     ctx.status(HttpStatus.NO_CONTENT)
   }
 
@@ -349,7 +356,11 @@ internal class UserRoutes(
   )
   private fun revokePassword(ctx: Context) {
     val userId = ctx.parseUserId()
-    val result: RevokedPasswordResult = userService.revokePassword(userId)
+    val actor = ctx.requireAuthenticatedUser()
+    val result: RevokedPasswordResult = runService {
+      userService.revokePassword(actorUserId = actor.id, targetUserId = userId)
+    }
+    ctx.applyNoStoreHeaders()
     ctx.status(HttpStatus.OK)
     ctx.json(
       RevokePasswordResponse(
