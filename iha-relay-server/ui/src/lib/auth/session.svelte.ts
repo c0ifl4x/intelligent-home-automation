@@ -120,3 +120,9 @@ export async function signOut(): Promise<void> {
     clearSession();
   }
 }
+
+export async function ensureSessionLoaded(): Promise<void> {
+  if (!session.loaded) {
+    await refreshSession();
+  }
+}
