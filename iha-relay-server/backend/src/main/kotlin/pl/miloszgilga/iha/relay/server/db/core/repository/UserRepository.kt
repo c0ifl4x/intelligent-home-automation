@@ -42,6 +42,8 @@ internal interface UserRepository {
 
   fun updateUserPassword(username: String, newHashedPassword: String, defaultPassword: Boolean): Boolean
 
+  fun updateUserPasswordById(userId: Long, newHashedPassword: String, defaultPassword: Boolean): Boolean
+
   fun userHasDefaultPassword(username: String): Boolean?
 
   fun mustChangePassword(username: String): Boolean?
@@ -104,6 +106,14 @@ internal interface UserSqlObject {
     """
   )
   fun updateUserPassword(username: String, newPassword: String, defaultPassword: Boolean): Int
+
+  @SqlUpdate(
+    """
+    UPDATE _users SET password = :newPassword, default_password = :defaultPassword
+    WHERE id = :userId
+    """
+  )
+  fun updateUserPasswordById(userId: Long, newPassword: String, defaultPassword: Boolean): Int
 
   @SqlQuery("SELECT default_password FROM _users WHERE username = :username")
   fun userHasDefaultPassword(username: String): Boolean?
@@ -201,6 +211,16 @@ internal class JdbiUserRepository(
     notFoundMessage = { "Password update failed - user not found: $username" },
     errorMessage = { "Unable to update password for user with username: $username" },
   ) { updateUserPassword(username, newHashedPassword, defaultPassword) }
+
+  override fun updateUserPasswordById(
+    userId: Long,
+    newHashedPassword: String,
+    defaultPassword: Boolean,
+  ): Boolean = executeUpdate(
+    successMessage = { "Updated password for user with id: $userId" },
+    notFoundMessage = { "Password update failed - user with id not found: $userId" },
+    errorMessage = { "Unable to update password for user with id: $userId" },
+  ) { updateUserPasswordById(userId, newHashedPassword, defaultPassword) }
 
   override fun userHasDefaultPassword(username: String): Boolean? = queryOrNull(
     errorMessage = { "Unable to get default password info from user with username: $username" },
