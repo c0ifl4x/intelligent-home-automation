@@ -3,7 +3,7 @@
   import { createAsyncResource } from '#lib/async/resource.svelte.ts';
   import { hasResourceAccess, refreshSession, session } from '#lib/auth/session.svelte.ts';
   import AsyncView from '#lib/components/AsyncView.svelte';
-  import AuthFormTile from '#lib/components/AuthFormTile.svelte';
+  import AuthFormTile from '#lib/components/auth/AuthFormTile.svelte';
   import AutoDismissNotification from '#lib/components/AutoDismissNotification.svelte';
   import PageTitle from '#lib/components/PageTitle.svelte';
   import { createForm } from '#lib/forms/create-form.svelte.ts';
@@ -28,7 +28,7 @@
   });
 
   const systemForm = createForm({
-    initialValues: {},
+    initialValues: {} as Record<string, never>,
     fallbackError: 'Failed to update system settings.',
     onSubmit: async (values) => {
       savedNotice = null;
@@ -38,37 +38,34 @@
   });
 
   const accountResource = createAsyncResource({
-    loader: async () => {
-      const data = await settingsApi.getAccount();
-      accountForm.reset(data);
-      return data;
-    },
+    loader: async () => await settingsApi.getAccount(),
     requireAuth: true,
     fallbackError: 'Failed to load account settings.'
   });
 
   const systemResource = createAsyncResource({
-    loader: async () => {
-      const data = await settingsApi.getSystem();
-      systemForm.reset(data);
-      return data;
-    },
+    loader: async () => await settingsApi.getSystem(),
     requireAuth: true,
     fallbackError: 'Failed to load system settings.'
   });
 
-  const isBusy = $derived(
-    accountResource.loading || systemResource.loading || accountForm.submitting || systemForm.submitting
-  );
+  const isAccountBusy = $derived(accountResource.loading || accountForm.submitting);
+  const isSystemBusy = $derived(systemResource.loading || systemForm.submitting);
 
   async function reloadSettings(): Promise<void> {
     savedNotice = null;
     if (!session.loaded) {
       await refreshSession();
     }
-    await accountResource.load();
+    const accountData = await accountResource.load();
+    if (accountData) {
+      accountForm.reset(accountData);
+    }
     if (canReadSystem) {
-      await systemResource.load();
+      const systemData = await systemResource.load();
+      if (systemData) {
+        systemForm.reset(systemData);
+      }
     }
   }
 
@@ -84,13 +81,18 @@
     {#if savedNotice}
       <AutoDismissNotification
         message={savedNotice}
-        title="Saved"
-        durationMs={4000}
         onDismiss={() => {
           savedNotice = null;
         }}
+        title="Saved"
       />
     {/if}
+  </Stack>
+
+  <Stack gap={3} orientation="horizontal">
+    <Button disabled={isAccountBusy || (canReadSystem && isSystemBusy)} kind="secondary" on:click={reloadSettings}
+      >Refresh</Button
+    >
   </Stack>
 
   <AsyncView data={accountResource.data} error={accountResource.error} loading={accountResource.loading}>
@@ -102,26 +104,26 @@
     >
       <Checkbox
         bind:checked={accountForm.values.omitDefaultPasswordCheck}
-        disabled={isBusy}
+        disabled={isAccountBusy}
         id="omitDefaultPasswordCheck"
         labelText="Omit change default password page"
         name="omitDefaultPasswordCheck"
       />
-      <Button class="bx--btn--field" disabled={isBusy} type="submit">
+      <Button class="bx--btn--field" disabled={isAccountBusy} type="submit">
         {accountForm.submitting ? 'Saving...' : 'Update account settings'}
       </Button>
     </AuthFormTile>
   </AsyncView>
 
   {#if canReadSystem}
-    <AsyncView data={systemResource.data} loading={systemResource.loading} error={systemResource.error}>
+    <AsyncView data={systemResource.data} error={systemResource.error} loading={systemResource.loading}>
       <AuthFormTile
-        title="System settings"
-        subtitle="Global relay server configuration"
         error={systemForm.formError}
         onSubmit={systemForm.submit}
+        subtitle="Global relay server configuration"
+        title="System settings"
       >
-        <Button class="bx--btn--field" disabled={isBusy || !canWriteSystem} type="submit">
+        <Button class="bx--btn--field" disabled={isSystemBusy || !canWriteSystem} type="submit">
           {systemForm.submitting ? 'Saving...' : 'Update system settings'}
         </Button>
       </AuthFormTile>
