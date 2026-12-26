@@ -43,6 +43,19 @@ internal abstract class JdbiRepository<T : Any>(readDelegate: Lazy<T>, writeDele
     log.error { "${errorMessage()}, cause: ${ex.message}" }
   }.getOrDefault(default)
 
+  protected inline fun <R> queryList(
+    logLevel: Level = Level.DEBUG,
+    crossinline errorMessage: () -> String,
+    crossinline onSuccessLog: (List<R>) -> String? = { null },
+    block: T.() -> List<R>,
+  ): List<R> = runCatching {
+    readQueries.block()
+  }.onSuccess { result ->
+    onSuccessLog(result)?.let { msg -> log.at(logLevel) { message = msg } }
+  }.onFailure { ex ->
+    log.error { "${errorMessage()}, cause: ${ex.message}" }
+  }.getOrDefault(emptyList())
+
   protected inline fun executeUpdate(
     logLevel: Level = Level.INFO,
     notFoundLogLevel: Level = Level.WARN,
