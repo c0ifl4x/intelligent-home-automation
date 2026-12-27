@@ -151,7 +151,12 @@
                 {#each overview.users as user (user.id)}
                   <StructuredListRow>
                     <StructuredListCell>{user.id}</StructuredListCell>
-                    <StructuredListCell>{user.username}</StructuredListCell>
+                    <StructuredListCell>
+                      {user.username}
+                      {#if isSelf(user)}
+                        <span class="bx--type-caption-01"> (you)</span>
+                      {/if}
+                    </StructuredListCell>
                     <StructuredListCell>
                       <Checkbox checked={user.isActive} disabled />
                     </StructuredListCell>
