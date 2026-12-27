@@ -19,6 +19,7 @@
 
   const userId = $derived(parsePositiveUserId(page.params.id));
   const canWriteUsers = $derived(session.authenticated && hasResourceAccess('users', 'write'));
+  const isSelf = $derived(userId !== null && session.user?.id === userId);
 
   const privilegesResource = createAsyncResource<UserPrivilegesResponse>({
     loader: async () => {
@@ -33,7 +34,13 @@
     fallbackError: 'Failed to load user privileges.'
   });
 
+  const isSystemAccount = $derived(Boolean(privilegesResource.data?.user.isSystemAccount));
+  const canEditPrivileges = $derived(canWriteUsers && !isSystemAccount && !isSelf && !saving);
+
   function togglePrivilege(name: string, checked: boolean): void {
+    if (!canEditPrivileges) {
+      return;
+    }
     selectedPrivileges = togglePrivilegeSelection(selectedPrivileges, name, checked);
   }
 
@@ -46,7 +53,7 @@
   async function handleSubmit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     const data = privilegesResource.data;
-    if (!data || userId === null) {
+    if (!data || userId === null || !canEditPrivileges) {
       return;
     }
     await saveUserPrivileges(
@@ -93,12 +100,27 @@
       notice = null;
     }}
   />
-  {#if privilegesResource.data?.user.isSystemAccount}
+  {#if isSystemAccount}
     <InlineNotification
       hideCloseButton
       kind="info"
       subtitle="Permission for system account cannot be changed."
       title="System account"
+    />
+  {/if}
+  {#if isSelf}
+    <InlineNotification
+      hideCloseButton
+      kind="info"
+      subtitle="You can view your privileges, but cannot modify them."
+      title="Read-only view"
+    />
+  {:else if privilegesResource.data && !canWriteUsers}
+    <InlineNotification
+      hideCloseButton
+      kind="info"
+      subtitle="You have read-only access to user privileges."
+      title="Read-only view"
     />
   {/if}
   <Stack gap={3} orientation="horizontal">
@@ -111,14 +133,14 @@
         <Stack gap={5}>
           <PrivilegesMatrixTile
             activeLabel="Is active"
-            disabled={!canWriteUsers || data.user.isSystemAccount || saving}
+            disabled={!canEditPrivileges}
             items={data.permissions}
             mode="toggle"
             onToggle={togglePrivilege}
             selected={selectedPrivileges}
             title={`Manage privileges for: ${data.user.username}`}
           />
-          <Button disabled={!canWriteUsers || data.user.isSystemAccount || saving} type="submit">
+          <Button disabled={!canEditPrivileges} type="submit">
             {saving ? 'Updating...' : 'Update privileges'}
           </Button>
         </Stack>

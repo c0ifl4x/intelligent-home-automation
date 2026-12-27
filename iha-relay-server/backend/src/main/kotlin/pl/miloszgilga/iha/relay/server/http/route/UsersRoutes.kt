@@ -286,7 +286,7 @@ internal class UserRoutes(
     path = "/api/v1/users/{userId}/privileges",
     methods = [HttpMethod.PUT],
     summary = "Update user privileges",
-    description = "Requires MANAGE_USERS_WRITE permission. System accounts cannot be modified.",
+    description = "Requires MANAGE_USERS_WRITE permission. Cannot modify own privileges or system accounts.",
     tags = ["Users"],
     security = [OpenApiSecurity(name = "SessionHeaderAuth")],
     pathParams = [OpenApiParam(name = "userId", type = Long::class, required = true)],
@@ -298,14 +298,21 @@ internal class UserRoutes(
       OpenApiResponse("204", description = "Privileges updated"),
       OpenApiResponse("400", description = "Invalid request or userId"),
       OpenApiResponse("401", description = "Unauthorized"),
-      OpenApiResponse("403", description = "Forbidden (system account)"),
+      OpenApiResponse("403", description = "Forbidden (self-action or system account)"),
       OpenApiResponse("404", description = "User not found"),
     ],
   )
   private fun updateUserPrivileges(ctx: Context) {
     val userId = ctx.parseUserId()
+    val actor = ctx.requireAuthenticatedUser()
     val request = ctx.bodyAsClass<UpdateUserPrivilegesRequest>().also { it.validate() }
-    runService { userService.updateUserPrivileges(userId, request.privileges) }
+    runService {
+      userService.updateUserPrivileges(
+        actorUserId = actor.id,
+        targetUserId = userId,
+        privileges = request.privileges,
+      )
+    }
     wsSessionRegistry.disconnectUserSessions(userId)
     ctx.status(HttpStatus.NO_CONTENT)
   }

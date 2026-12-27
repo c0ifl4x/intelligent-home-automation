@@ -160,7 +160,14 @@
                     </StructuredListCell>
                     <StructuredListCell>
                       <Stack gap={2} orientation="horizontal">
-                        <Button href={`/users/${user.id}/privileges`} kind="ghost" size="small">Privileges</Button>
+                        <Button
+                          disabled={busyUserId !== null}
+                          href={`/users/${user.id}/privileges`}
+                          kind="ghost"
+                          size="small"
+                        >
+                          Privileges
+                        </Button>
                         <Button
                           disabled={!canMutateAccount(user)}
                           kind="tertiary"

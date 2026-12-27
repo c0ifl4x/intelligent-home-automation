@@ -69,7 +69,7 @@ internal interface UserService {
 
   fun getUserPrivileges(userId: Long): UserPrivilegesResult
 
-  fun updateUserPrivileges(userId: Long, privileges: List<String>)
+  fun updateUserPrivileges(actorUserId: Long, targetUserId: Long, privileges: List<String>)
 
   fun updateAccountState(actorUserId: Long, targetUserId: Long, isActive: Boolean)
 
@@ -154,9 +154,13 @@ internal class UserServiceImpl(
     return UserPrivilegesResult(user = user, permissions = options)
   }
 
-  override fun updateUserPrivileges(userId: Long, privileges: List<String>) {
+  override fun updateUserPrivileges(actorUserId: Long, targetUserId: Long, privileges: List<String>) {
     val normalizedPrivileges = normalizePrivileges(privileges)
-    val user = requireMutableUser(targetUserId = userId, action = "change permissions")
+    val user = requireMutableUser(
+      actorUserId = actorUserId,
+      targetUserId = targetUserId,
+      action = "change permissions",
+    )
     val mask = permissionManager.generateMask(normalizedPrivileges)
     if (!userRepository.setPermissions(user.id, mask)) {
       throw ServiceOperationException(reason = "permissions_update_failed")
