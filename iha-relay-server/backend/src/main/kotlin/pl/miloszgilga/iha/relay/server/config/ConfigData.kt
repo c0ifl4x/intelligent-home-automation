@@ -41,9 +41,14 @@ internal data class SessionConfig(
   val ttlSec: Long = 6000L,
 )
 
+internal data class NewAccountConfig(
+  val timeToActivateSec: Long = 3600L,
+)
+
 internal data class HttpConfig(
   val port: Int = 8080,
   val session: SessionConfig = SessionConfig(),
+  val newAccountConfig: NewAccountConfig = NewAccountConfig(),
 )
 
 internal enum class ConfigKey(val yamlPath: String) {
@@ -58,9 +63,10 @@ internal enum class ConfigKey(val yamlPath: String) {
   SYSTEM_ACCOUNT_USERNAME("systemAccount.username"),
   SYSTEM_ACCOUNT_PASSWORD_LENGTH("systemAccount.passwordLength"),
   MQTT_PORT("mqtt.port"),
-  MDNS_MQTT_NAME("mdns.mqtt.name"),
-  MDNS_MQTT_DESCRIPTION("mdns.mqtt.description"),
+  MDNS_MQTT_NAME("mDns.mqtt.name"),
+  MDNS_MQTT_DESCRIPTION("mDns.mqtt.description"),
   HTTP_PORT("http.port"),
   HTTP_SESSION_TTL_SEC("http.session.ttlSec"),
+  HTTP_NEW_ACCOUNT_CONFIG_TIME_TO_ACTIVATE_SEC("http.newAccountConfig.timeToActivateSec"),
   ;
 }

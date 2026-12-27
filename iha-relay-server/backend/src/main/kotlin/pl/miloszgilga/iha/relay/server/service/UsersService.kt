@@ -13,6 +13,8 @@ import pl.miloszgilga.iha.relay.server.security.generateActivationToken
 import pl.miloszgilga.iha.relay.server.security.hashActivationToken
 import java.time.Instant
 import java.util.UUID
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 private val log = KotlinLogging.logger {}
 
@@ -81,7 +83,7 @@ internal class UserServiceImpl(
   private val activationTokenRepository: ActivationTokenRepository,
   private val permissionManager: PermissionManager<Permission>,
   private val transactionRunner: TransactionRunner,
-  private val activationTtlSeconds: Long = 3600L,
+  private val activationTtl: Duration = 3600.seconds,
 ) : UserService {
 
   override fun getUsersOverview(): UsersOverviewResult {
@@ -114,7 +116,7 @@ internal class UserServiceImpl(
     }
     val permissionMask = permissionManager.generateMask(normalizedPrivileges)
     val now = Instant.now()
-    val expiresAt = now.plusSeconds(activationTtlSeconds)
+    val expiresAt = now.plusSeconds(activationTtl.inWholeSeconds)
     val rawToken = generateActivationToken()
     val tokenHash = hashActivationToken(rawToken)
 
@@ -179,7 +181,7 @@ internal class UserServiceImpl(
   override fun revokePassword(actorUserId: Long, targetUserId: Long): RevokedPasswordResult {
     val user = requireMutableUser(actorUserId = actorUserId, targetUserId = targetUserId, action = "revoke password")
     val now = Instant.now()
-    val expiresAt = now.plusSeconds(activationTtlSeconds)
+    val expiresAt = now.plusSeconds(activationTtl.inWholeSeconds)
     val rawToken = generateActivationToken()
     val tokenHash = hashActivationToken(rawToken)
     transactionRunner.inTransaction {

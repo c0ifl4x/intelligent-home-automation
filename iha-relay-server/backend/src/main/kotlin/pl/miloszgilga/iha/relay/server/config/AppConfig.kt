@@ -123,10 +123,14 @@ private class ConfigValues(resolver: ConfigResolver, defaults: AppConfig = AppCo
     defaults.systemAccount.passwordLength,
   )
   val mqttPort: Int by resolver.property(ConfigKey.MQTT_PORT, defaults.mqtt.port)
-  val mdnsName: String by resolver.property(ConfigKey.MDNS_MQTT_NAME, defaults.mdns.mqtt.name)
-  val mdnsDescription: String by resolver.property(ConfigKey.MDNS_MQTT_DESCRIPTION, defaults.mdns.mqtt.description)
+  val mDnsName: String by resolver.property(ConfigKey.MDNS_MQTT_NAME, defaults.mdns.mqtt.name)
+  val mDnsDescription: String by resolver.property(ConfigKey.MDNS_MQTT_DESCRIPTION, defaults.mdns.mqtt.description)
   val httpPort: Int by resolver.property(ConfigKey.HTTP_PORT, defaults.http.port)
   val sessionTtlSec: Long by resolver.property(ConfigKey.HTTP_SESSION_TTL_SEC, defaults.http.session.ttlSec)
+  val newAccountTimeToActivateSec: Long by resolver.property(
+    ConfigKey.HTTP_NEW_ACCOUNT_CONFIG_TIME_TO_ACTIVATE_SEC,
+    defaults.http.newAccountConfig.timeToActivateSec
+  )
 
   fun toAppConfig(): AppConfig = AppConfig(
     dbsDirectory = dbsDirectory,
@@ -139,7 +143,11 @@ private class ConfigValues(resolver: ConfigResolver, defaults: AppConfig = AppCo
     ),
     systemAccount = SystemAccountConfig(username = adminUsername, passwordLength = adminPasswordLength),
     mqtt = MqttConfig(port = mqttPort),
-    mdns = MdnsConfig(mqtt = MdnsMqttConfig(name = mdnsName, description = mdnsDescription)),
-    http = HttpConfig(port = httpPort, session = SessionConfig(ttlSec = sessionTtlSec)),
+    mdns = MdnsConfig(mqtt = MdnsMqttConfig(name = mDnsName, description = mDnsDescription)),
+    http = HttpConfig(
+      port = httpPort,
+      session = SessionConfig(ttlSec = sessionTtlSec),
+      newAccountConfig = NewAccountConfig(timeToActivateSec = newAccountTimeToActivateSec)
+    ),
   )
 }

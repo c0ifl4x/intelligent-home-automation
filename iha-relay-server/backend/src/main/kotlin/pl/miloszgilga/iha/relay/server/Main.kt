@@ -154,6 +154,7 @@ fun main() {
             activationTokenRepository = activationTokenRepository,
             permissionManager = permissionManager,
             transactionRunner = corePool,
+            activationTtl = config.http.newAccountConfig.timeToActivateSec.seconds,
           ),
           sessionAuth = sessionAuth,
         ),

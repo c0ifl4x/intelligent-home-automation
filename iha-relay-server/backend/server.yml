@@ -14,7 +14,7 @@ systemAccount:
   passwordLength: 16
 mqtt:
   port: 1883
-mdns:
+mDns:
   mqtt:
     name: HomeAutomationRelayMqttBroker
     description: Intelligent home automation MQTT broker
@@ -22,3 +22,5 @@ http:
   port: 8080
   session:
     ttlSec: 6000
+  newAccountConfig:
+    timeToActivateSec: 3600
