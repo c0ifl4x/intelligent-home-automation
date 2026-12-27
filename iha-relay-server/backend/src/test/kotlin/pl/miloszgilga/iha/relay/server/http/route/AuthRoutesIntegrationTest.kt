@@ -5,15 +5,19 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
+import pl.miloszgilga.iha.relay.server.db.core.repository.ActivationTokenPurpose
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
+import pl.miloszgilga.iha.relay.server.db.core.repository.seedUser
 import pl.miloszgilga.iha.relay.server.http.BaseHttpIntegrationTest
 import pl.miloszgilga.iha.relay.server.http.RouteRegistrar
 import pl.miloszgilga.iha.relay.server.http.SID_HEADER_NAME
 import pl.miloszgilga.iha.relay.server.http.exception.ApiErrorCode
 import pl.miloszgilga.iha.relay.server.security.Permission
+import pl.miloszgilga.iha.relay.server.security.hashActivationToken
 import pl.miloszgilga.iha.relay.server.service.AuthServiceImpl
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.time.Instant
 
 internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
   private val adminPassword: String
@@ -24,7 +28,9 @@ internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
       passwordManager = passwordManager,
       userRepository = userRepository,
       sessionRepository = sessionRepository,
+      activationTokenRepository = activationTokenRepository,
       authenticator = authenticator,
+      transactionRunner = transactionRunner,
     )
   }
 
@@ -379,11 +385,66 @@ internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
     meResponse.body() shouldContain """"authenticated":true"""
     meResponse.body() shouldContain
       """"permissions":["ENV_STATUS_READ","DOORBELL_WRITE","MANAGE_USERS_WRITE"]"""
-    meResponse.body() shouldContain """"allowedPatterns":["/","/event-logs/**","/users/**","/settings/**"]"""
+    meResponse.body() shouldContain """"allowedPatterns":["/","/event-logs/**","/users/**","/settings/**","/account/**"]"""
     meResponse.body() shouldContain """"env_status":{"read":true"""
     meResponse.body() shouldContain """"doorbell":{"write":true}"""
     meResponse.body() shouldContain """"users":{"read":true,"write":true}"""
     meResponse.body() shouldNotContain ":null"
+  }
+
+  @Test
+  fun `activate account consumes single-use token and sets password`() {
+    // given - create user via UserServiceImpl or seed token in DB
+    val token = "test-activation-token"
+    val now = Instant.now()
+    userRepository.seedUser(
+      details = UserDetails(
+        id = 2L,
+        username = "invited",
+        isActive = true,
+        permissionsMask = Permission.ENV_STATUS_READ.bit,
+        isSystemAccount = false,
+      ),
+      rawPassword = "!pending-activation:seed",
+      hasDefaultPassword = true,
+    )
+    activationTokenRepository.createToken(
+      userId = 2L,
+      tokenHash = hashActivationToken(token),
+      purpose = ActivationTokenPurpose.CREATE_ACCOUNT,
+      expiresAtUtc = now.plusSeconds(3600).toEpochMilli(),
+      createdAtUtc = now.toEpochMilli(),
+    )
+    // when - activate with new password
+    val activateResponse = client.send(
+      postJson(
+        path = "/api/v1/auth/activate",
+        body = mapOf(
+          "token" to token,
+          "newPassword" to "ActivatedPass123",
+          "repeatNewPassword" to "ActivatedPass123",
+        ),
+      ),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+    // then
+    activateResponse.statusCode() shouldBe 200
+    activateResponse.body() shouldContain """"mustChangePassword":false"""
+    userRepository.userHasDefaultPassword("invited") shouldBe false
+
+    // when - reusing the same token must fail
+    val replayResponse = client.send(
+      postJson(
+        path = "/api/v1/auth/activate",
+        body = mapOf(
+          "token" to token,
+          "newPassword" to "AnotherPass123",
+          "repeatNewPassword" to "AnotherPass123",
+        ),
+      ),
+      HttpResponse.BodyHandlers.ofString(),
+    )
+    replayResponse.statusCode() shouldBe 401
   }
 
   private fun postJson(path: String, body: Any, sessionId: String? = null): HttpRequest {

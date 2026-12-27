@@ -6,6 +6,7 @@ import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
+import pl.miloszgilga.iha.relay.server.db.core.repository.seedUser
 import pl.miloszgilga.iha.relay.server.http.BaseHttpIntegrationTest
 import pl.miloszgilga.iha.relay.server.http.RouteRegistrar
 import pl.miloszgilga.iha.relay.server.http.SID_HEADER_NAME
@@ -25,14 +26,18 @@ internal class UserRoutesIntegrationTest : BaseHttpIntegrationTest() {
       passwordManager = passwordManager,
       userRepository = userRepository,
       sessionRepository = sessionRepository,
+      activationTokenRepository = activationTokenRepository,
       authenticator = authenticator,
+      transactionRunner = transactionRunner,
     )
   }
 
   private val userService by lazy {
     UserServiceImpl(
       userRepository = userRepository,
+      activationTokenRepository = activationTokenRepository,
       permissionManager = permissionManager,
+      transactionRunner = transactionRunner,
     )
   }
 
@@ -76,7 +81,7 @@ internal class UserRoutesIntegrationTest : BaseHttpIntegrationTest() {
   }
 
   @Test
-  fun `create user with generated password returns 201 and allows login`() {
+  fun `create user returns 201 with activation token and allows activation + login`() {
     // given
     val sessionId = loginAsAdmin()
 
@@ -97,24 +102,25 @@ internal class UserRoutesIntegrationTest : BaseHttpIntegrationTest() {
     // then
     createResponse.statusCode() shouldBe 201
     createResponse.body() shouldContain """"username":"operator1""""
-    createResponse.body() shouldNotContain """"generatedPassword":null"""
+    createResponse.body() shouldNotContain """"activationToken":null"""
 
-    val generatedPassword = extractJsonField(createResponse.body(), "generatedPassword")
+    val activationToken = extractJsonField(createResponse.body(), "activationToken")
     val userId = extractId(createResponse.body())
+    userRepository.getUserDetails(userId)?.username shouldBe "operator1"
 
-    val loginResponse = client.send(
+    val activateResponse = client.send(
       postJson(
-        path = "/api/v1/auth/login",
+        path = "/api/v1/auth/activate",
         body = mapOf(
-          "username" to "operator1",
-          "password" to generatedPassword,
+          "token" to activationToken,
+          "newPassword" to "OperatorPass123",
+          "repeatNewPassword" to "OperatorPass123",
         ),
       ),
       HttpResponse.BodyHandlers.ofString(),
     )
-    loginResponse.statusCode() shouldBe 200
-    loginResponse.body() shouldContain """"mustChangePassword":true"""
-    userRepository.getUserDetails(userId)?.username shouldBe "operator1"
+    activateResponse.statusCode() shouldBe 200
+    activateResponse.body() shouldContain """"mustChangePassword":false"""
   }
 
   @Test
@@ -128,7 +134,7 @@ internal class UserRoutesIntegrationTest : BaseHttpIntegrationTest() {
         path = "/api/v1/users",
         body = mapOf(
           "username" to "admin",
-          "password" to "StrongPass123",
+          "isActive" to true,
         ),
         sessionId = sessionId,
       ),
@@ -144,7 +150,7 @@ internal class UserRoutesIntegrationTest : BaseHttpIntegrationTest() {
   fun `update privileges, account state, revoke password and delete non system user`() {
     // given
     val sessionId = loginAsAdmin()
-    val createdId = createUser("viewer1", "InitialPass123", sessionId)
+    val createdId = createUser("viewer1", sessionId)
 
     // when - update privileges
     val privilegesResponse = client.send(
@@ -185,6 +191,7 @@ internal class UserRoutesIntegrationTest : BaseHttpIntegrationTest() {
     )
     revokeResponse.statusCode() shouldBe 200
     revokeResponse.body() shouldContain """"mustChangePassword":true"""
+    revokeResponse.body() shouldNotContain """"activationToken":null"""
     userRepository.userHasDefaultPassword("viewer1") shouldBe true
 
     // when - delete user
@@ -264,13 +271,12 @@ internal class UserRoutesIntegrationTest : BaseHttpIntegrationTest() {
     return extractSessionId(response.body())
   }
 
-  private fun createUser(username: String, password: String, sessionId: String): Long {
+  private fun createUser(username: String, sessionId: String): Long {
     val response = client.send(
       postJson(
         path = "/api/v1/users",
         body = mapOf(
           "username" to username,
-          "password" to password,
           "isActive" to true,
         ),
         sessionId = sessionId,
