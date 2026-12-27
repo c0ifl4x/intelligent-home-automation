@@ -2,6 +2,7 @@ package pl.miloszgilga.iha.relay.server.http.exception
 
 import pl.miloszgilga.iha.relay.server.service.AccountInactiveException
 import pl.miloszgilga.iha.relay.server.service.ForbiddenUserActionException
+import pl.miloszgilga.iha.relay.server.service.InsufficientPermissionsException
 import pl.miloszgilga.iha.relay.server.service.InvalidActivationTokenException
 import pl.miloszgilga.iha.relay.server.service.InvalidCredentialsException
 import pl.miloszgilga.iha.relay.server.service.PasswordChangeFailedException
@@ -38,4 +39,5 @@ internal fun ServiceException.toApiHttpException(): ApiHttpException = when (thi
   }
 
   is ServiceOperationException -> InternalServerErrorApiException(ApiErrorCode.INTERNAL_ERROR, details)
+  is InsufficientPermissionsException -> ForbiddenApiException(ApiErrorCode.FORBIDDEN, details)
 }

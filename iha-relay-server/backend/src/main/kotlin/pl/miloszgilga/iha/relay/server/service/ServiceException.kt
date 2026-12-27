@@ -75,3 +75,10 @@ internal class PasswordChangeFailedException(
   reason = reason,
   details = mapOf("reason" to reason),
 )
+
+internal class InsufficientPermissionsException(
+  reason: String = "insufficient_permissions",
+) : ServiceException(
+  reason = reason,
+  details = mapOf("reason" to reason),
+)
