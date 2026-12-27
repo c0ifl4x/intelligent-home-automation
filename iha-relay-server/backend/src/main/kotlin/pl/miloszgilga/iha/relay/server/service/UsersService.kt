@@ -40,11 +40,6 @@ internal data class UsersOverviewResult(
   val permissions: List<PermissionSummary>,
 )
 
-internal data class ActivationIssueResult(
-  val token: String,
-  val expiresAt: Instant,
-)
-
 internal data class CreatedUserResult(
   val user: UserDetails,
   val activationToken: String,
