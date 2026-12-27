@@ -21,6 +21,7 @@ export type PermissionMatrix = Record<PermissionResourceKey, ResourceAccessDto>;
 export interface CurrentUserResponse {
   authenticated: boolean;
   isAdmin: boolean;
+  panelAccess?: boolean;
   user: SessionUserDto | null;
   permissions: string[];
   access: Partial<PermissionMatrix>;
@@ -56,6 +57,9 @@ export const authApi = {
   login: (username: string, password: string) =>
     authClient.request<LoginResponse>('/login', {
       method: 'POST',
+      headers: {
+        'x-client': 'RELAY_PANEL'
+      },
       json: { username, password }
     }),
   logout: () =>

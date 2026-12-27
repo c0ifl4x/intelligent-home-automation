@@ -18,6 +18,7 @@ interface SessionStoreState {
   loaded: boolean;
   authenticated: boolean;
   isAdmin: boolean;
+  panelAccess: boolean;
   user: SessionUserDto | null;
   permissions: string[];
   access: PermissionMatrix;
@@ -28,6 +29,7 @@ export const session = $state<SessionStoreState>({
   loaded: false,
   authenticated: false,
   isAdmin: false,
+  panelAccess: false,
   user: null,
   permissions: [],
   access: structuredClone(EMPTY_PERMISSION_MATRIX),
@@ -69,6 +71,9 @@ function matchesPattern(pathname: string, pattern: string): boolean {
 }
 
 export function canAccessPath(pathname: string, allowedPatterns: readonly string[] = session.allowedPatterns): boolean {
+  if (!session.authenticated || !session.panelAccess) {
+    return false;
+  }
   return allowedPatterns.some((pattern) => matchesPattern(pathname, pattern));
 }
 
@@ -93,6 +98,7 @@ export async function refreshSession(): Promise<SessionStoreState> {
     session.loaded = true;
     session.authenticated = Boolean(data.authenticated);
     session.isAdmin = isAdmin;
+    session.panelAccess = Boolean(data.panelAccess ?? isAdmin);
     session.user = data.user ?? null;
     session.permissions = data.permissions ?? [];
     session.access = fromBackendAccess(data.access, isAdmin);
@@ -107,6 +113,7 @@ export function clearSession(): void {
   session.loaded = true;
   session.authenticated = false;
   session.isAdmin = false;
+  session.panelAccess = false;
   session.user = null;
   session.permissions = [];
   session.access = structuredClone(EMPTY_PERMISSION_MATRIX);

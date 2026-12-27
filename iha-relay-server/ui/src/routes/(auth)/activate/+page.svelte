@@ -1,6 +1,6 @@
 <script lang="ts">
   import { authApi } from '#lib/api/route/auth.ts';
-  import { refreshSession } from '#lib/auth/session.svelte.ts';
+  import { refreshSession, session, signOut } from '#lib/auth/session.svelte.ts';
   import AuthFormTile from '#lib/components/auth/AuthFormTile.svelte';
   import PageTitle from '#lib/components/PageTitle.svelte';
   import { createForm } from '#lib/forms/create-form.svelte.ts';
@@ -12,6 +12,7 @@
 
   let token = $state('');
   let tokenMissing = $state(false);
+  let activatedClientOnly = $state(false);
 
   onMount(() => {
     token = extractAndClearHashToken();
@@ -40,13 +41,22 @@
         form.setFieldError('newPassword', 'Missing activation token.');
         return;
       }
+      activatedClientOnly = false;
       const response = await authApi.activate({ token, newPassword, repeatNewPassword });
       token = '';
       form.reset();
       await refreshSession();
-      await goto(resolve(response.mustChangePassword ? '/(auth)/change-password' : '/(app)/(dashboard)'), {
-        replace: true
-      });
+
+      if (response.mustChangePassword) {
+        await goto(resolve('/(auth)/change-password'), { replace: true });
+        return;
+      }
+      if (!session.panelAccess) {
+        await signOut();
+        activatedClientOnly = true;
+        return;
+      }
+      await goto(resolve('/(app)/(dashboard)'), { replace: true });
     }
   });
 </script>
@@ -60,6 +70,14 @@
   subtitle="Set the initial password for your client account"
   title="IDS relay server"
 >
+  {#if activatedClientOnly}
+    <InlineNotification
+      hideCloseButton
+      kind="success"
+      subtitle="Your account is active for the client application only. Sign in inside the client app."
+      title="Account activated"
+    />
+  {/if}
   {#if tokenMissing}
     <InlineNotification
       hideCloseButton
