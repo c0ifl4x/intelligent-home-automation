@@ -29,6 +29,7 @@ internal interface OpCode {
 
 internal enum class AppOpCode(category: Int, action: Int) : OpCode {
   FORBIDDEN(0, 1),              // 1
+  FORCE_LOGOUT(0, 2),           // 2
   HEARTBEAT(1, 1),              // 65537
   ENV_STATUS(2, 1),             // 131073
   DOORBELL_RING(2, 2),          // 131074

@@ -5,10 +5,10 @@ import io.javalin.http.UnauthorizedResponse
 import io.javalin.router.JavalinDefaultRoutingApi
 import io.javalin.websocket.WsConfig
 import io.javalin.websocket.WsContext
-import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
 import pl.miloszgilga.iha.relay.server.http.SID_COOKIE_NAME
 import pl.miloszgilga.iha.relay.server.http.SID_HEADER_NAME
 import pl.miloszgilga.iha.relay.server.http.flattenPayload
+import pl.miloszgilga.iha.relay.server.security.AuthenticatedSession
 import pl.miloszgilga.iha.relay.server.security.Authenticator
 import pl.miloszgilga.iha.relay.server.security.Permission
 import pl.miloszgilga.iha.relay.server.security.PermissionManager
@@ -25,11 +25,12 @@ internal fun registerAuthenticatedWebSocket(
 ) {
   routes.wsBeforeUpgrade(path) { ctx ->
     try {
-      val userDetails = wsAuthenticator.authenticate(
+      val session = wsAuthenticator.authenticate(
         headerToken = ctx.header(SID_HEADER_NAME),
         cookieToken = ctx.cookie(SID_COOKIE_NAME),
       )
-      ctx.attribute(WS_USER_ATTR, userDetails)
+      ctx.attribute(WS_SESSION_ATTR, session)
+      ctx.attribute(WS_USER_ATTR, session.userDetails)
     } catch (ex: LoginException) {
       log.warn { "WS upgrade rejected for ${ctx.ip()}: ${ex.message}" }
       throw UnauthorizedResponse(ex.message ?: "Unauthorized")
@@ -41,11 +42,11 @@ internal fun registerAuthenticatedWebSocket(
 }
 
 internal class WsAuthenticator(private val authenticator: Authenticator) {
-  fun authenticate(headerToken: String?, cookieToken: String?): UserDetails = authenticator.authenticate(
+  fun authenticate(headerToken: String?, cookieToken: String?): AuthenticatedSession = authenticator.authenticate(
     headerToken = headerToken,
     cookieToken = cookieToken,
     renewTtlSeconds = null,
-  ).userDetails
+  )
 }
 
 internal class JavalinWsConfig(
@@ -57,13 +58,19 @@ internal class JavalinWsConfig(
   fun configure(ws: WsConfig) {
     ws.onConnect { ctx ->
       try {
-        val userDetails = resolveUser(ctx)
-        val sessionId = UUID.randomUUID().toString()
-        ctx.attribute(WS_SESSION_ID_ATTR, sessionId)
-        wsSessionRegistry.register(sessionId, ctx, userDetails)
+        val authSession = resolveSession(ctx)
+        val userDetails = authSession.userDetails
+        val wsSessionId = UUID.randomUUID().toString()
+        ctx.attribute(WS_SESSION_ID_ATTR, wsSessionId)
+        wsSessionRegistry.register(
+          sessionId = wsSessionId,
+          ctx = ctx,
+          userDetails = userDetails,
+          authToken = authSession.sessionId,
+        )
         log.info {
           val perms = permissionManager.getActivePermissionsAsStrings(userDetails.permissionsMask)
-          "New client connected, session ID: $sessionId, permissions: $perms, active clients: ${wsSessionRegistry.size}"
+          "New client connected, session ID: $wsSessionId, permissions: $perms, active clients: ${wsSessionRegistry.size}"
         }
       } catch (ex: LoginException) {
         log.error(ex) { "Unable to authenticate to WS, cause: ${ex.message}" }
@@ -99,9 +106,9 @@ internal class JavalinWsConfig(
     }
   }
 
-  private fun resolveUser(ctx: WsContext): UserDetails {
-    val preAuthenticated = ctx.attribute<UserDetails>(WS_USER_ATTR)
-    if (preAuthenticated != null && preAuthenticated.isActive) {
+  private fun resolveSession(ctx: WsContext): AuthenticatedSession {
+    val preAuthenticated = ctx.attribute<AuthenticatedSession>(WS_SESSION_ATTR)
+    if (preAuthenticated != null && preAuthenticated.userDetails.isActive) {
       return preAuthenticated
     }
     return wsAuthenticator.authenticate(

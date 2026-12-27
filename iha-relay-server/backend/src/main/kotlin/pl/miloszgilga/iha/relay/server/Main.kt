@@ -147,6 +147,7 @@ fun main() {
         SessionRoutes(
           sessionService = SessionServiceImpl(sessionRepository),
           sessionAuth = sessionAuth,
+          wsSessionRegistry = wsSessionRegistry,
         ),
         UserRoutes(
           userService = UserServiceImpl(
@@ -157,6 +158,7 @@ fun main() {
             activationTtl = config.http.newAccountConfig.timeToActivateSec.seconds,
           ),
           sessionAuth = sessionAuth,
+          wsSessionRegistry = wsSessionRegistry,
         ),
         SettingsRoutes(
           settingsService = SettingsServiceImpl(userRepository),

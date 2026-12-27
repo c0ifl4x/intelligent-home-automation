@@ -19,6 +19,7 @@ import pl.miloszgilga.iha.relay.server.http.protectedDelete
 import pl.miloszgilga.iha.relay.server.http.protectedGet
 import pl.miloszgilga.iha.relay.server.http.requireAuthenticatedUser
 import pl.miloszgilga.iha.relay.server.http.sessionId
+import pl.miloszgilga.iha.relay.server.http.ws.WsSessionRegistry
 import pl.miloszgilga.iha.relay.server.service.SessionService
 import pl.miloszgilga.iha.relay.server.service.UserSessionItem
 import pl.miloszgilga.iha.relay.server.service.UserSessionsResult
@@ -44,6 +45,7 @@ internal data class RevokeOtherSessionsResponse(
 internal class SessionRoutes(
   private val sessionAuth: HttpSessionAuth,
   private val sessionService: SessionService,
+  private val wsSessionRegistry: WsSessionRegistry,
 ) : RouteRegistrar {
 
   override fun register(): EndpointGroup = EndpointGroup {
@@ -100,6 +102,12 @@ internal class SessionRoutes(
         currentSessionId = sessionId,
       )
     }
+    if (revokedCount > 0) {
+      wsSessionRegistry.disconnectOtherUserSessions(
+        userId = userDetails.id,
+        keepToken = sessionId,
+      )
+    }
     ctx.status(HttpStatus.OK)
     ctx.json(RevokeOtherSessionsResponse(revokedCount = revokedCount))
   }
@@ -138,6 +146,7 @@ internal class SessionRoutes(
         targetSessionId = targetSessionId,
       )
     }
+    wsSessionRegistry.disconnectSessionByToken(targetSessionId)
     ctx.status(HttpStatus.NO_CONTENT)
   }
 }

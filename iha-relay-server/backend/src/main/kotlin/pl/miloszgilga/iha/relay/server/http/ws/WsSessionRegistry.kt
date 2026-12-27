@@ -25,6 +25,7 @@ internal data class WsSessionData(
   val sessionId: String,
   val ctx: WsContext,
   val user: UserDetails,
+  val authToken: String? = null,
 )
 
 internal class WsSessionRegistry(
@@ -33,6 +34,8 @@ internal class WsSessionRegistry(
 ) : Closeable {
 
   private val sessions = ConcurrentHashMap<String, WsSessionData>()
+  private val sessionsByUser = ConcurrentHashMap<Long, MutableSet<String>>()
+  private val sessionIdsByToken = ConcurrentHashMap<String, MutableSet<String>>()
   private val virtualExecutor: ExecutorService = Executors.newVirtualThreadPerTaskExecutor()
 
   val size: Int
@@ -40,12 +43,20 @@ internal class WsSessionRegistry(
 
   fun getUser(sessionId: String): UserDetails? = sessions[sessionId]?.user
 
-  fun register(sessionId: String, ctx: WsContext, userDetails: UserDetails) {
-    sessions[sessionId] = WsSessionData(sessionId, ctx, userDetails)
+  fun register(sessionId: String, ctx: WsContext, userDetails: UserDetails, authToken: String? = null) {
+    sessions[sessionId] = WsSessionData(sessionId, ctx, userDetails, authToken)
+    sessionsByUser.computeIfAbsent(userDetails.id) { ConcurrentHashMap.newKeySet() }.add(sessionId)
+    if (authToken != null) {
+      sessionIdsByToken.computeIfAbsent(authToken) { ConcurrentHashMap.newKeySet() }.add(sessionId)
+    }
   }
 
   fun unregister(sessionId: String) {
-    sessions.remove(sessionId)
+    val removed = sessions.remove(sessionId) ?: return
+    removeFromIndex(sessionsByUser, removed.user.id, sessionId)
+    removed.authToken?.let { token ->
+      removeFromIndex(sessionIdsByToken, token, sessionId)
+    }
   }
 
   fun sendTo(sessionId: String, op: OpCode, data: Any? = null) {
@@ -70,11 +81,43 @@ internal class WsSessionRegistry(
     }
     sessions.values
       .filter { it.canReceive(requiredPermissions) }
-      .forEach { (sessionId, ctx, _) ->
+      .forEach { (sessionId, ctx, _, _) ->
         virtualExecutor.submit {
           dispatchSend(sessionId, ctx, payload, "Broadcast failed")
         }
       }
+  }
+
+  fun disconnectUserSessions(userId: Long, closeCode: Int = WS_CLOSE_POLICY_VIOLATION) {
+    disconnectTargets(sessionsByUser[userId]?.toList().orEmpty(), closeCode)
+  }
+
+  fun disconnectSessionByToken(token: String, closeCode: Int = WS_CLOSE_POLICY_VIOLATION) {
+    disconnectTargets(sessionIdsByToken[token]?.toList().orEmpty(), closeCode)
+  }
+
+  fun disconnectOtherUserSessions(userId: Long, keepToken: String, closeCode: Int = WS_CLOSE_POLICY_VIOLATION) {
+    val keepSessionIds = sessionIdsByToken[keepToken]?.toSet().orEmpty()
+    val targetIds = sessionsByUser[userId]?.toList().orEmpty().filter { it !in keepSessionIds }
+    disconnectTargets(targetIds, closeCode)
+  }
+
+  private fun <K : Any> removeFromIndex(index: ConcurrentHashMap<K, MutableSet<String>>, key: K, sessionId: String) {
+    index[key]?.let { set ->
+      set.remove(sessionId)
+      if (set.isEmpty()) {
+        index.remove(key, set)
+      }
+    }
+  }
+
+  private fun disconnectTargets(targetIds: List<String>, closeCode: Int) {
+    targetIds.forEach { wsSessionId ->
+      val data = sessions[wsSessionId] ?: return@forEach
+      sendTo(wsSessionId, AppOpCode.FORCE_LOGOUT)
+      runCatching { data.ctx.closeSession(closeCode, AppOpCode.FORCE_LOGOUT.name) }
+      unregister(wsSessionId)
+    }
   }
 
   private fun serializeMessage(op: OpCode, data: Any?): String =

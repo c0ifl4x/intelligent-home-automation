@@ -27,6 +27,7 @@ import pl.miloszgilga.iha.relay.server.http.protectedPost
 import pl.miloszgilga.iha.relay.server.http.protectedPut
 import pl.miloszgilga.iha.relay.server.http.requireAuthenticatedUser
 import pl.miloszgilga.iha.relay.server.http.validate
+import pl.miloszgilga.iha.relay.server.http.ws.WsSessionRegistry
 import pl.miloszgilga.iha.relay.server.security.Permission
 import pl.miloszgilga.iha.relay.server.security.UserValidationRules.USERNAME_MAX
 import pl.miloszgilga.iha.relay.server.security.UserValidationRules.USERNAME_MIN
@@ -140,6 +141,7 @@ internal data class RevokePasswordResponse(
 internal class UserRoutes(
   private val userService: UserService,
   private val sessionAuth: HttpSessionAuth,
+  private val wsSessionRegistry: WsSessionRegistry,
 ) : RouteRegistrar {
 
   override fun register(): EndpointGroup = EndpointGroup {
@@ -304,6 +306,7 @@ internal class UserRoutes(
     val userId = ctx.parseUserId()
     val request = ctx.bodyAsClass<UpdateUserPrivilegesRequest>().also { it.validate() }
     runService { userService.updateUserPrivileges(userId, request.privileges) }
+    wsSessionRegistry.disconnectUserSessions(userId)
     ctx.status(HttpStatus.NO_CONTENT)
   }
 
@@ -334,6 +337,9 @@ internal class UserRoutes(
     runService {
       userService.updateAccountState(actorUserId = actor.id, targetUserId = userId, isActive = request.isActive)
     }
+    if (!request.isActive) {
+      wsSessionRegistry.disconnectUserSessions(userId)
+    }
     ctx.status(HttpStatus.NO_CONTENT)
   }
 
@@ -357,6 +363,7 @@ internal class UserRoutes(
     val userId = ctx.parseUserId()
     val actor = ctx.requireAuthenticatedUser()
     runService { userService.deleteUser(actorUserId = actor.id, targetUserId = userId) }
+    wsSessionRegistry.disconnectUserSessions(userId)
     ctx.status(HttpStatus.NO_CONTENT)
   }
 
@@ -382,6 +389,7 @@ internal class UserRoutes(
     val result: RevokedPasswordResult = runService {
       userService.revokePassword(actorUserId = actor.id, targetUserId = userId)
     }
+    wsSessionRegistry.disconnectUserSessions(userId)
     ctx.applyNoStoreHeaders()
     ctx.status(HttpStatus.OK)
     ctx.json(
