@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
 import pl.miloszgilga.iha.relay.server.db.core.repository.seedUser
 import pl.miloszgilga.iha.relay.server.http.BaseHttpIntegrationTest
+import pl.miloszgilga.iha.relay.server.http.CLIENT_KIND_HEADER_NAME
 import pl.miloszgilga.iha.relay.server.http.RouteRegistrar
 import pl.miloszgilga.iha.relay.server.http.SID_HEADER_NAME
 import pl.miloszgilga.iha.relay.server.http.exception.ApiErrorCode
@@ -25,6 +26,7 @@ internal class SessionRoutesIntegrationTest : BaseHttpIntegrationTest() {
   private val authService by lazy {
     AuthServiceImpl(
       passwordManager = passwordManager,
+      permissionMatcher = permissionManager,
       userRepository = userRepository,
       sessionRepository = sessionRepository,
       activationTokenRepository = activationTokenRepository,
@@ -53,7 +55,7 @@ internal class SessionRoutesIntegrationTest : BaseHttpIntegrationTest() {
         id = 2L,
         username = "operator",
         isActive = true,
-        permissionsMask = Permission.ENV_STATUS_READ.bit,
+        permissionsMask = Permission.RELAY_PANEL_ACCESS.bit or Permission.ENV_STATUS_READ.bit,
         isSystemAccount = false,
       ),
       rawPassword = "OperatorPassword123",
@@ -64,7 +66,7 @@ internal class SessionRoutesIntegrationTest : BaseHttpIntegrationTest() {
   override fun createRoutes(): RouteRegistrar = RouteRegistrar {
     EndpointGroup {
       AuthRoutes(authService, permissionManager, sessionAuth).register().addEndpoints()
-      SessionRoutes(sessionAuth, sessionService).register().addEndpoints()
+      SessionRoutes(sessionAuth, sessionService, wsSessionRegistry).register().addEndpoints()
     }
   }
 
@@ -183,6 +185,7 @@ internal class SessionRoutesIntegrationTest : BaseHttpIntegrationTest() {
     val request = HttpRequest.newBuilder()
       .uri(uri("/api/v1/auth/login"))
       .header("Content-Type", "application/json")
+      .header(CLIENT_KIND_HEADER_NAME, "RELAY_PANEL")
       .apply {
         if (userAgent != null) {
           header("User-Agent", userAgent)

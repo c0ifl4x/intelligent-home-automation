@@ -8,6 +8,8 @@ import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserRepository
 import pl.miloszgilga.iha.relay.server.security.Authenticator
 import pl.miloszgilga.iha.relay.server.security.PasswordManager
+import pl.miloszgilga.iha.relay.server.security.PermissionExpression
+import pl.miloszgilga.iha.relay.server.security.PermissionMatcher
 import pl.miloszgilga.iha.relay.server.security.hashActivationToken
 import pl.miloszgilga.iha.relay.server.security.hashPassword
 import java.time.Instant
@@ -17,7 +19,13 @@ import javax.security.auth.login.LoginException
 private val log = KotlinLogging.logger {}
 
 internal interface AuthService {
-  fun login(username: String, password: String, ttlSeconds: Long, userAgent: String? = null): Pair<String, Boolean>
+  fun login(
+    username: String,
+    password: String,
+    requiredExpression: PermissionExpression? = null,
+    ttlSeconds: Long,
+    userAgent: String? = null,
+  ): Pair<String, Boolean>
 
   fun logout(sessionId: String?)
 
@@ -45,6 +53,7 @@ internal interface AuthService {
 
 internal class AuthServiceImpl(
   private val passwordManager: PasswordManager,
+  private val permissionMatcher: PermissionMatcher,
   private val userRepository: UserRepository,
   private val sessionRepository: SessionRepository,
   private val activationTokenRepository: ActivationTokenRepository,
@@ -52,10 +61,19 @@ internal class AuthServiceImpl(
   private val transactionRunner: TransactionRunner,
 ) : AuthService {
 
-  override fun login(username: String, password: String, ttlSeconds: Long, userAgent: String?): Pair<String, Boolean> {
+  override fun login(
+    username: String,
+    password: String,
+    requiredExpression: PermissionExpression?,
+    ttlSeconds: Long,
+    userAgent: String?,
+  ): Pair<String, Boolean> {
     val user = requireActiveUser(username) { throw InvalidCredentialsException() }
     if (!passwordManager.verify(username, password)) {
       throw InvalidCredentialsException()
+    }
+    if (requiredExpression != null && !permissionMatcher.matches(user.permissionsMask, requiredExpression)) {
+      throw InsufficientPermissionsException()
     }
     val sessionToken =
       openSession(userId = user.id, now = Instant.now(), ttlSeconds = ttlSeconds, userAgent = userAgent)

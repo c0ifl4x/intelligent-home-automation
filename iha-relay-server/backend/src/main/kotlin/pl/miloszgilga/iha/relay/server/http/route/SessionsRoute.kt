@@ -50,7 +50,7 @@ internal class SessionRoutes(
 
   override fun register(): EndpointGroup = EndpointGroup {
     path("/api/v1/sessions") {
-      protectedGet("", sessionAuth, handler = ::listMySessions)
+      protectedGet(auth = sessionAuth, handler = ::listMySessions)
       protectedDelete("/others", sessionAuth, handler = ::revokeOtherSessions)
       protectedDelete("/{sessionId}", sessionAuth, handler = ::revokeSession)
     }

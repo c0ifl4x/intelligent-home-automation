@@ -21,7 +21,7 @@ internal data class ServerInfoResponse(
 internal class ServerInfoRoutes : RouteRegistrar {
   override fun register(): EndpointGroup = EndpointGroup {
     path("/api/v1/info") {
-      get("", ::getServerInfo)
+      get(::getServerInfo)
     }
   }
 

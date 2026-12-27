@@ -19,6 +19,8 @@ import pl.miloszgilga.iha.relay.server.http.protectedGet
 import pl.miloszgilga.iha.relay.server.http.protectedPost
 import pl.miloszgilga.iha.relay.server.http.requireAuthenticatedUser
 import pl.miloszgilga.iha.relay.server.security.Permission
+import pl.miloszgilga.iha.relay.server.security.and
+import pl.miloszgilga.iha.relay.server.security.permissionExpr
 import pl.miloszgilga.iha.relay.server.service.AccountSettings
 import pl.miloszgilga.iha.relay.server.service.SettingsService
 import pl.miloszgilga.iha.relay.server.service.SystemSettings
@@ -43,14 +45,17 @@ internal class SettingsRoutes(
 ) : RouteRegistrar {
 
   override fun register(): EndpointGroup = EndpointGroup {
+    val panelAccess = permissionExpr(Permission.RELAY_PANEL_ACCESS)
+    val panelReadSystem = panelAccess and permissionExpr(Permission.SYSTEM_SETTINGS_READ)
+    val panelWriteSystem = panelAccess and permissionExpr(Permission.SYSTEM_SETTINGS_WRITE)
     path("/api/v1/settings") {
       path("/account") {
-        protectedGet("", sessionAuth, handler = ::getAccountSettings)
-        protectedPost("", sessionAuth, handler = ::updateAccountSettings)
+        protectedGet(auth = sessionAuth, expression = panelAccess, handler = ::getAccountSettings)
+        protectedPost(auth = sessionAuth, expression = panelAccess, handler = ::updateAccountSettings)
       }
       path("/system") {
-        protectedGet("", sessionAuth, Permission.SYSTEM_SETTINGS_READ, handler = ::getSystemSettings)
-        protectedPost("", sessionAuth, Permission.SYSTEM_SETTINGS_WRITE, handler = ::updateSystemSettings)
+        protectedGet(auth = sessionAuth, expression = panelReadSystem, handler = ::getSystemSettings)
+        protectedPost(auth = sessionAuth, expression = panelWriteSystem, handler = ::updateSystemSettings)
       }
     }
   }

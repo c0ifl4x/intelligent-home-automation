@@ -14,6 +14,7 @@ import io.javalin.openapi.OpenApiRequestBody
 import io.javalin.openapi.OpenApiResponse
 import io.javalin.openapi.OpenApiSecurity
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
+import pl.miloszgilga.iha.relay.server.http.AuthClientKind
 import pl.miloszgilga.iha.relay.server.http.HttpSessionAuth
 import pl.miloszgilga.iha.relay.server.http.ProtectedRoutePattern
 import pl.miloszgilga.iha.relay.server.http.RouteRegistrar
@@ -22,6 +23,7 @@ import pl.miloszgilga.iha.relay.server.http.SID_HEADER_NAME
 import pl.miloszgilga.iha.relay.server.http.Validatable
 import pl.miloszgilga.iha.relay.server.http.applyNoStoreHeaders
 import pl.miloszgilga.iha.relay.server.http.clearSessionCookie
+import pl.miloszgilga.iha.relay.server.http.clientKindOrNull
 import pl.miloszgilga.iha.relay.server.http.exception.ApiErrorCode
 import pl.miloszgilga.iha.relay.server.http.exception.runService
 import pl.miloszgilga.iha.relay.server.http.protectedDelete
@@ -38,6 +40,7 @@ import pl.miloszgilga.iha.relay.server.security.ResourceAccessDto
 import pl.miloszgilga.iha.relay.server.security.UserValidationRules.PASSWORD_MAX
 import pl.miloszgilga.iha.relay.server.security.UserValidationRules.PASSWORD_MIN
 import pl.miloszgilga.iha.relay.server.security.isValidPassword
+import pl.miloszgilga.iha.relay.server.security.permissionExpr
 import pl.miloszgilga.iha.relay.server.service.AuthService
 
 internal data class LoginRequest(
@@ -79,6 +82,7 @@ internal data class SessionUserDto(
 internal data class CurrentUserResponse(
   val authenticated: Boolean,
   val isAdmin: Boolean = false,
+  val panelAccess: Boolean = false,
   val user: SessionUserDto?,
   val permissions: List<String> = emptyList(),
   val access: Map<String, ResourceAccessDto> = emptyMap(),
@@ -200,7 +204,7 @@ internal class AuthRoutes(
       post("/activate", ::activateAccount)
       path("/password") {
         protectedGet("/status", sessionAuth, handler = ::passwordStatus)
-        protectedPost("", sessionAuth, handler = ::changePassword)
+        protectedPost(auth = sessionAuth, handler = ::changePassword)
         protectedPost("/keep", sessionAuth, handler = ::keepPassword)
       }
     }
@@ -224,10 +228,17 @@ internal class AuthRoutes(
   )
   private fun login(ctx: Context) {
     val request = ctx.bodyAsClass<LoginRequest>().also { it.validate() }
+    val kind = ctx.clientKindOrNull()
+    val requiredExpression = if (kind == AuthClientKind.RELAY_PANEL) {
+      permissionExpr(Permission.RELAY_PANEL_ACCESS)
+    } else {
+      null
+    }
     val (sessionToken, mustChangePassword) = runService {
       authService.login(
         username = requireNotNull(request.username).trim(),
         password = requireNotNull(request.password),
+        requiredExpression = requiredExpression,
         ttlSeconds = sessionAuth.sessionTtlSec,
         userAgent = ctx.userAgent(),
       )
@@ -267,6 +278,10 @@ internal class AuthRoutes(
       CurrentUserResponse(
         authenticated = user != null,
         isAdmin = accessContract.isAdmin,
+        panelAccess = user != null && permissionManager.matches(
+          user.permissionsMask,
+          permissionExpr(Permission.RELAY_PANEL_ACCESS),
+        ),
         user = user?.toDto(),
         permissions = accessContract.permissions,
         access = accessContract.access,

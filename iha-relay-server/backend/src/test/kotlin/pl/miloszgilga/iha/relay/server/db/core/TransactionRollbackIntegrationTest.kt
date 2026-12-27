@@ -172,6 +172,7 @@ internal class TransactionRollbackIntegrationTest {
     }
     val authService = AuthServiceImpl(
       passwordManager = passwordManager,
+      permissionMatcher = permissionManager,
       userRepository = userRepository,
       sessionRepository = failingSessionRepo,
       activationTokenRepository = activationTokenRepository,

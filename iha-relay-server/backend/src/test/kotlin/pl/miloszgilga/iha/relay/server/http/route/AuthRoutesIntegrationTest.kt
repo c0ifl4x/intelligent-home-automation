@@ -9,6 +9,7 @@ import pl.miloszgilga.iha.relay.server.db.core.repository.ActivationTokenPurpose
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
 import pl.miloszgilga.iha.relay.server.db.core.repository.seedUser
 import pl.miloszgilga.iha.relay.server.http.BaseHttpIntegrationTest
+import pl.miloszgilga.iha.relay.server.http.CLIENT_KIND_HEADER_NAME
 import pl.miloszgilga.iha.relay.server.http.RouteRegistrar
 import pl.miloszgilga.iha.relay.server.http.SID_HEADER_NAME
 import pl.miloszgilga.iha.relay.server.http.exception.ApiErrorCode
@@ -26,6 +27,7 @@ internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
   private val authService by lazy {
     AuthServiceImpl(
       passwordManager = passwordManager,
+      permissionMatcher = permissionManager,
       userRepository = userRepository,
       sessionRepository = sessionRepository,
       activationTokenRepository = activationTokenRepository,
@@ -78,6 +80,36 @@ internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
     val logoutResponse = client.send(logoutRequest, HttpResponse.BodyHandlers.ofString())
     logoutResponse.statusCode() shouldBe 204
     sessionRepository.getSession(sessionId) shouldBe null
+  }
+
+  @Test
+  fun `login with RELAY_PANEL header rejects client-only user with 403`() {
+    // given
+    val password = "ClientPassword123"
+    userRepository.seedUser(
+      details = UserDetails(
+        id = 2L,
+        username = "client_only",
+        isActive = true,
+        permissionsMask = Permission.ENV_STATUS_READ.bit,
+        isSystemAccount = false,
+      ),
+      rawPassword = password,
+      hasDefaultPassword = false,
+    )
+    val request = postJson(
+      path = "/api/v1/auth/login",
+      body = mapOf(
+        "username" to "client_only",
+        "password" to password,
+      ),
+      clientKind = "RELAY_PANEL",
+    )
+    // when
+    val response = client.send(request, HttpResponse.BodyHandlers.ofString())
+    // then
+    response.statusCode() shouldBe 403
+    sessionRepository.getActiveSessionsByUserId(2L) shouldBe emptyList()
   }
 
   @Test
@@ -262,6 +294,7 @@ internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
     )
     meResponse.statusCode() shouldBe 200
     meResponse.body() shouldContain """"authenticated":true"""
+    meResponse.body() shouldContain """"panelAccess":true"""
     meResponse.body() shouldContain """"permissions":["${Permission.ADMIN.name}"]"""
     meResponse.body() shouldContain """"allowedPatterns":["/**"]"""
     meResponse.body() shouldNotContain ":null"
@@ -335,6 +368,7 @@ internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
     // then
     response.statusCode() shouldBe 200
     response.body() shouldContain """"authenticated":false"""
+    response.body() shouldContain """"panelAccess":false"""
     response.body() shouldContain """"permissions":[]"""
     response.body() shouldContain """"allowedPatterns":[]"""
   }
@@ -344,6 +378,7 @@ internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
     // given
     val mask = permissionManager.generateMask(
       listOf(
+        Permission.RELAY_PANEL_ACCESS.name,
         Permission.ENV_STATUS_READ.name,
         Permission.MANAGE_USERS_WRITE.name,
         Permission.DOORBELL_WRITE.name,
@@ -383,8 +418,9 @@ internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
     // then
     meResponse.statusCode() shouldBe 200
     meResponse.body() shouldContain """"authenticated":true"""
+    meResponse.body() shouldContain """"panelAccess":true"""
     meResponse.body() shouldContain
-      """"permissions":["ENV_STATUS_READ","DOORBELL_WRITE","MANAGE_USERS_WRITE"]"""
+      """"permissions":["RELAY_PANEL_ACCESS","ENV_STATUS_READ","DOORBELL_WRITE","MANAGE_USERS_WRITE"]"""
     meResponse.body() shouldContain """"allowedPatterns":["/","/event-logs/**","/users/**","/settings/**","/account/**"]"""
     meResponse.body() shouldContain """"env_status":{"read":true"""
     meResponse.body() shouldContain """"doorbell":{"write":true}"""
@@ -447,7 +483,45 @@ internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
     replayResponse.statusCode() shouldBe 401
   }
 
-  private fun postJson(path: String, body: Any, sessionId: String? = null): HttpRequest {
+  @Test
+  fun `login with RELAY_PANEL header rejects client-only user with 403 and creates no session`() {
+    // given
+    val password = "ClientOnlyPassword123"
+    userRepository.seedUser(
+      details = UserDetails(
+        id = 2L,
+        username = "client_only",
+        isActive = true,
+        permissionsMask = Permission.ENV_STATUS_READ.bit,
+        isSystemAccount = false,
+      ),
+      rawPassword = password,
+      hasDefaultPassword = false,
+    )
+    val request = postJson(
+      path = "/api/v1/auth/login",
+      body = mapOf(
+        "username" to "client_only",
+        "password" to password,
+      ),
+      clientKind = "RELAY_PANEL",
+    )
+    // when
+    val response = client.send(request, HttpResponse.BodyHandlers.ofString())
+
+    // then
+    response.statusCode() shouldBe 403
+    response.body() shouldContain ApiErrorCode.FORBIDDEN.name
+    response.headers().allValues("set-cookie") shouldBe emptyList()
+    sessionRepository.getActiveSessionsByUserId(2L) shouldBe emptyList()
+  }
+
+  private fun postJson(
+    path: String,
+    body: Any,
+    sessionId: String? = null,
+    clientKind: String? = if (path == "/api/v1/auth/login") "RELAY_PANEL" else null,
+  ): HttpRequest {
     val json = when (body) {
       is String -> body
       else -> jsonMapper.writeValueAsString(body)
@@ -456,6 +530,9 @@ internal class AuthRoutesIntegrationTest : BaseHttpIntegrationTest() {
       .uri(uri(path))
       .header("Content-Type", "application/json")
       .apply {
+        if (clientKind != null) {
+          header(CLIENT_KIND_HEADER_NAME, clientKind)
+        }
         if (sessionId != null) {
           header(SID_HEADER_NAME, sessionId)
         }

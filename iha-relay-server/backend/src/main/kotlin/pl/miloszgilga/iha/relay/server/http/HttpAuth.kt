@@ -9,6 +9,7 @@ import pl.miloszgilga.iha.relay.server.http.exception.UnauthorizedApiException
 import pl.miloszgilga.iha.relay.server.orThrow
 import pl.miloszgilga.iha.relay.server.security.Authenticator
 import pl.miloszgilga.iha.relay.server.security.Permission
+import pl.miloszgilga.iha.relay.server.security.PermissionExpression
 import pl.miloszgilga.iha.relay.server.security.PermissionManager
 import javax.security.auth.login.LoginException
 
@@ -51,21 +52,21 @@ internal class HttpSessionAuth(
       }
     }
 
-  fun requirePermission(ctx: Context, permission: Permission) {
+  fun requireExpression(ctx: Context, expression: PermissionExpression) {
     val userDetails = requireAuthenticated(ctx)
-    when (permissionManager.hasPermission(userDetails.permissionsMask, permission)) {
+    when (permissionManager.matches(userDetails.permissionsMask, expression)) {
       true -> log.debug {
-        "Access GRANTED, user: ${userDetails.username} has required permission: ${permission.name}"
+        "Access GRANTED, user: ${userDetails.username} satisfied expression: $expression"
       }
 
       false -> {
         log.warn {
-          "Access DENIED, user: ${userDetails.username} missing permission: ${permission.name} " +
+          "Access DENIED, user: ${userDetails.username} did not satisfy expression: $expression " +
             "(current mask: ${userDetails.permissionsMask})"
         }
         throw ForbiddenApiException(
           code = ApiErrorCode.FORBIDDEN,
-          details = mapOf("permission" to permission.name),
+          details = mapOf("requiredExpression" to expression.toString()),
         )
       }
     }

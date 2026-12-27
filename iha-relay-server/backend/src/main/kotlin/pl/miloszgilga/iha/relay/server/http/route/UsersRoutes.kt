@@ -31,7 +31,9 @@ import pl.miloszgilga.iha.relay.server.http.ws.WsSessionRegistry
 import pl.miloszgilga.iha.relay.server.security.Permission
 import pl.miloszgilga.iha.relay.server.security.UserValidationRules.USERNAME_MAX
 import pl.miloszgilga.iha.relay.server.security.UserValidationRules.USERNAME_MIN
+import pl.miloszgilga.iha.relay.server.security.and
 import pl.miloszgilga.iha.relay.server.security.isValidUsername
+import pl.miloszgilga.iha.relay.server.security.permissionExpr
 import pl.miloszgilga.iha.relay.server.service.CreatedUserResult
 import pl.miloszgilga.iha.relay.server.service.PermissionOption
 import pl.miloszgilga.iha.relay.server.service.RevokedPasswordResult
@@ -145,16 +147,19 @@ internal class UserRoutes(
 ) : RouteRegistrar {
 
   override fun register(): EndpointGroup = EndpointGroup {
+    val panelAccess = permissionExpr(Permission.RELAY_PANEL_ACCESS)
+    val panelReadUsers = panelAccess and permissionExpr(Permission.MANAGE_USERS_READ)
+    val panelWriteUsers = panelAccess and permissionExpr(Permission.MANAGE_USERS_WRITE)
     path("/api/v1/users") {
-      protectedGet("", sessionAuth, Permission.MANAGE_USERS_READ, handler = ::listUsers)
-      protectedGet("/permissions", sessionAuth, Permission.MANAGE_USERS_READ, handler = ::listPermissionOptions)
-      protectedPost("", sessionAuth, Permission.MANAGE_USERS_WRITE, handler = ::createUser)
+      protectedGet(auth = sessionAuth, expression = panelReadUsers, handler = ::listUsers)
+      protectedGet("/permissions", sessionAuth, expression = panelReadUsers, handler = ::listPermissionOptions)
+      protectedPost(auth = sessionAuth, expression = panelWriteUsers, handler = ::createUser)
       path("/{userId}") {
-        protectedGet("/privileges", sessionAuth, Permission.MANAGE_USERS_READ, handler = ::getUserPrivileges)
-        protectedPut("/privileges", sessionAuth, Permission.MANAGE_USERS_WRITE, handler = ::updateUserPrivileges)
-        protectedPatch("/state", sessionAuth, Permission.MANAGE_USERS_WRITE, handler = ::updateAccountState)
-        protectedDelete("", sessionAuth, Permission.MANAGE_USERS_WRITE, handler = ::deleteUser)
-        protectedPost("/revoke-password", sessionAuth, Permission.MANAGE_USERS_WRITE, handler = ::revokePassword)
+        protectedGet("/privileges", sessionAuth, expression = panelReadUsers, handler = ::getUserPrivileges)
+        protectedPut("/privileges", sessionAuth, expression = panelWriteUsers, handler = ::updateUserPrivileges)
+        protectedPatch("/state", sessionAuth, expression = panelWriteUsers, handler = ::updateAccountState)
+        protectedDelete(auth = sessionAuth, expression = panelWriteUsers, handler = ::deleteUser)
+        protectedPost("/revoke-password", sessionAuth, expression = panelWriteUsers, handler = ::revokePassword)
       }
     }
   }

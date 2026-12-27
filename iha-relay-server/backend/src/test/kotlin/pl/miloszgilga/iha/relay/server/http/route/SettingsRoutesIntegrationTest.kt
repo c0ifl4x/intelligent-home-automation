@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
 import pl.miloszgilga.iha.relay.server.db.core.repository.seedUser
 import pl.miloszgilga.iha.relay.server.http.BaseHttpIntegrationTest
+import pl.miloszgilga.iha.relay.server.http.CLIENT_KIND_HEADER_NAME
 import pl.miloszgilga.iha.relay.server.http.RouteRegistrar
 import pl.miloszgilga.iha.relay.server.http.SID_HEADER_NAME
 import pl.miloszgilga.iha.relay.server.http.exception.ApiErrorCode
@@ -23,6 +24,7 @@ internal class SettingsRoutesIntegrationTest : BaseHttpIntegrationTest() {
   private val authService by lazy {
     AuthServiceImpl(
       passwordManager = passwordManager,
+      permissionMatcher = permissionManager,
       userRepository = userRepository,
       sessionRepository = sessionRepository,
       activationTokenRepository = activationTokenRepository,
@@ -128,6 +130,7 @@ internal class SettingsRoutesIntegrationTest : BaseHttpIntegrationTest() {
     val request = HttpRequest.newBuilder()
       .uri(uri("/api/v1/auth/login"))
       .header("Content-Type", "application/json")
+      .header(CLIENT_KIND_HEADER_NAME, "RELAY_PANEL")
       .POST(HttpRequest.BodyPublishers.ofString(body))
       .build()
     val response = client.send(request, HttpResponse.BodyHandlers.ofString())

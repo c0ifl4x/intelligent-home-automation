@@ -9,55 +9,55 @@ import io.javalin.apibuilder.ApiBuilder.put
 import io.javalin.http.Context
 import io.javalin.http.Handler
 import io.javalin.http.HandlerType
-import pl.miloszgilga.iha.relay.server.security.Permission
+import pl.miloszgilga.iha.relay.server.security.PermissionExpression
 
 internal fun protectedGet(
-  path: String,
+  path: String = "",
   auth: HttpSessionAuth,
-  permission: Permission? = null,
+  expression: PermissionExpression? = null,
   handler: Handler,
 ) {
-  protectedMethod(HandlerType.GET, path, auth, permission)
+  protectedMethod(HandlerType.GET, path, auth, expression)
   get(path, handler)
 }
 
 internal fun protectedPost(
-  path: String,
+  path: String = "",
   auth: HttpSessionAuth,
-  permission: Permission? = null,
+  expression: PermissionExpression? = null,
   handler: Handler,
 ) {
-  protectedMethod(HandlerType.POST, path, auth, permission)
+  protectedMethod(HandlerType.POST, path, auth, expression)
   post(path, handler)
 }
 
 internal fun protectedPut(
-  path: String,
+  path: String = "",
   auth: HttpSessionAuth,
-  permission: Permission? = null,
+  expression: PermissionExpression? = null,
   handler: Handler,
 ) {
-  protectedMethod(HandlerType.PUT, path, auth, permission)
+  protectedMethod(HandlerType.PUT, path, auth, expression)
   put(path, handler)
 }
 
 internal fun protectedPatch(
-  path: String,
+  path: String = "",
   auth: HttpSessionAuth,
-  permission: Permission? = null,
+  expression: PermissionExpression? = null,
   handler: Handler,
 ) {
-  protectedMethod(HandlerType.PATCH, path, auth, permission)
+  protectedMethod(HandlerType.PATCH, path, auth, expression)
   patch(path, handler)
 }
 
 internal fun protectedDelete(
-  path: String,
+  path: String = "",
   auth: HttpSessionAuth,
-  permission: Permission? = null,
+  expression: PermissionExpression? = null,
   handler: Handler,
 ) {
-  protectedMethod(HandlerType.DELETE, path, auth, permission)
+  protectedMethod(HandlerType.DELETE, path, auth, expression)
   delete(path, handler)
 }
 
@@ -65,16 +65,16 @@ private fun protectedMethod(
   method: HandlerType,
   path: String,
   auth: HttpSessionAuth,
-  permission: Permission?,
+  expression: PermissionExpression?,
 ) {
   before(path) { ctx ->
     if (ctx.method() == method) {
-      guard(ctx, auth, permission)
+      guard(ctx, auth, expression)
     }
   }
 }
 
-private fun guard(ctx: Context, auth: HttpSessionAuth, permission: Permission?) = when (permission) {
+private fun guard(ctx: Context, auth: HttpSessionAuth, expression: PermissionExpression?) = when (expression) {
   null -> auth.requireAuthenticated(ctx)
-  else -> auth.requirePermission(ctx, permission)
+  else -> auth.requireExpression(ctx, expression)
 }

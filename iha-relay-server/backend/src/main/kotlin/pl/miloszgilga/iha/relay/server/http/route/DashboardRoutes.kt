@@ -13,6 +13,8 @@ import pl.miloszgilga.iha.relay.server.http.HttpSessionAuth
 import pl.miloszgilga.iha.relay.server.http.RouteRegistrar
 import pl.miloszgilga.iha.relay.server.http.protectedGet
 import pl.miloszgilga.iha.relay.server.net.NetworkProvider
+import pl.miloszgilga.iha.relay.server.security.Permission
+import pl.miloszgilga.iha.relay.server.security.permissionExpr
 
 internal data class DashboardResponse(
   val serverIp: String,
@@ -25,8 +27,9 @@ internal class DashboardRoutes(
 ) : RouteRegistrar {
 
   override fun register(): EndpointGroup = EndpointGroup {
+    val panelAccess = permissionExpr(Permission.RELAY_PANEL_ACCESS)
     path("/api/v1/dashboard") {
-      protectedGet("", sessionAuth, handler = ::getDashboard)
+      protectedGet(auth = sessionAuth, expression = panelAccess, handler = ::getDashboard)
     }
   }
 

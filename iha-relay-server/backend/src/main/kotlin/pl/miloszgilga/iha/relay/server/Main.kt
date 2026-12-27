@@ -135,6 +135,7 @@ fun main() {
         AuthRoutes(
           authService = AuthServiceImpl(
             passwordManager = passwordManager,
+            permissionMatcher = permissionManager,
             userRepository = userRepository,
             sessionRepository = sessionRepository,
             activationTokenRepository = activationTokenRepository,

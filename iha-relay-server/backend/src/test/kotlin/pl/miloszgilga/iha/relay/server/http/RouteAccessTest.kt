@@ -4,17 +4,23 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
+import pl.miloszgilga.iha.relay.server.security.PermissionExpression
 import pl.miloszgilga.iha.relay.server.security.TestPermission
+import pl.miloszgilga.iha.relay.server.security.anyPermissionsExpr
+import pl.miloszgilga.iha.relay.server.security.permissionExpr
 import pl.miloszgilga.iha.relay.server.security.permissionManagerOf
 
 private enum class TestRouteRule(
   override val pattern: String,
-  override val permissions: Set<TestPermission>,
+  override val expression: PermissionExpression,
 ) : RouteAccessRule<TestPermission> {
-  HOME("/", emptySet()),
-  DOORBELL("/doorbell/**", setOf(TestPermission.RING_BELL, TestPermission.OPEN_GATE)),
-  GATE("/gate/**", setOf(TestPermission.OPEN_GATE)),
-  SETTINGS("/settings/**", emptySet()),
+  HOME("/", permissionExpr(TestPermission.RING_BELL)),
+  DOORBELL(
+    "/doorbell/**",
+    anyPermissionsExpr(TestPermission.RING_BELL, TestPermission.OPEN_GATE),
+  ),
+  GATE("/gate/**", permissionExpr(TestPermission.OPEN_GATE)),
+  SETTINGS("/settings/**", permissionExpr(TestPermission.RING_BELL)),
 }
 
 internal class RouteAccessTest {
@@ -57,7 +63,7 @@ internal class RouteAccessTest {
     val result = resolveAccessContractOf<TestRouteRule, TestPermission>(user, permissionManager)
     // then
     result.permissions.shouldBeEmpty()
-    result.allowedPatterns shouldBe listOf("/", "/settings/**")
+    result.allowedPatterns.shouldBeEmpty()
   }
 
   @Test

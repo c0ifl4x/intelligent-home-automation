@@ -16,7 +16,12 @@ internal data class ResourceAccessDto(
   val write: Boolean? = null,
 )
 
-internal class PermissionManager<T>(permissions: Iterable<T>) where T : Enum<T>, T : BitmaskPermission {
+internal interface PermissionMatcher {
+  fun matches(mask: Long, expression: PermissionExpression): Boolean
+}
+
+internal class PermissionManager<T>(permissions: Iterable<T>) :
+  PermissionMatcher where T : Enum<T>, T : BitmaskPermission {
   private val permissionMap = permissions.associateBy { it.name.uppercase() }
   private val adminMask: Long = permissions
     .filter { it.admin }
@@ -114,6 +119,20 @@ internal class PermissionManager<T>(permissions: Iterable<T>) where T : Enum<T>,
   fun formatBitmaskString(permission: BitmaskPermission?): String = when {
     permission == null || permission.bit == 0L -> "0"
     else -> "1 << ${permission.bit.countTrailingZeroBits()}"
+  }
+
+  override fun matches(mask: Long, expression: PermissionExpression): Boolean = when (expression) {
+    is PermissionExpression.Single -> hasPermission(mask, expression.permission)
+
+    is PermissionExpression.AllOf ->
+      expression.permissions.isEmpty() || hasAllPermissions(mask, *expression.permissions.toTypedArray())
+
+    is PermissionExpression.AnyOf ->
+      expression.permissions.isEmpty() || hasAnyPermission(mask, *expression.permissions.toTypedArray())
+
+    is PermissionExpression.And -> expression.expressions.all { matches(mask, it) }
+
+    is PermissionExpression.Or -> expression.expressions.any { matches(mask, it) }
   }
 }
 

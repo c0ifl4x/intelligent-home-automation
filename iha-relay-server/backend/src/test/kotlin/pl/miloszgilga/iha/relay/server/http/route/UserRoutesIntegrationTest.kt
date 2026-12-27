@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
 import pl.miloszgilga.iha.relay.server.db.core.repository.seedUser
 import pl.miloszgilga.iha.relay.server.http.BaseHttpIntegrationTest
+import pl.miloszgilga.iha.relay.server.http.CLIENT_KIND_HEADER_NAME
 import pl.miloszgilga.iha.relay.server.http.RouteRegistrar
 import pl.miloszgilga.iha.relay.server.http.SID_HEADER_NAME
 import pl.miloszgilga.iha.relay.server.http.exception.ApiErrorCode
@@ -24,6 +25,7 @@ internal class UserRoutesIntegrationTest : BaseHttpIntegrationTest() {
   private val authService by lazy {
     AuthServiceImpl(
       passwordManager = passwordManager,
+      permissionMatcher = permissionManager,
       userRepository = userRepository,
       sessionRepository = sessionRepository,
       activationTokenRepository = activationTokenRepository,
@@ -58,7 +60,7 @@ internal class UserRoutesIntegrationTest : BaseHttpIntegrationTest() {
   override fun createRoutes(): RouteRegistrar = RouteRegistrar {
     EndpointGroup {
       AuthRoutes(authService, permissionManager, sessionAuth).register().addEndpoints()
-      UserRoutes(userService, sessionAuth).register().addEndpoints()
+      UserRoutes(userService, sessionAuth, wsSessionRegistry).register().addEndpoints()
     }
   }
 
@@ -264,6 +266,7 @@ internal class UserRoutesIntegrationTest : BaseHttpIntegrationTest() {
           "username" to "admin",
           "password" to adminPassword,
         ),
+        clientKind = "RELAY_PANEL",
       ),
       HttpResponse.BodyHandlers.ofString(),
     )
@@ -294,8 +297,12 @@ internal class UserRoutesIntegrationTest : BaseHttpIntegrationTest() {
       .GET()
       .build()
 
-  private fun postJson(path: String, body: Any, sessionId: String? = null): HttpRequest =
-    jsonRequest("POST", path, body, sessionId)
+  private fun postJson(
+    path: String,
+    body: Any,
+    sessionId: String? = null,
+    clientKind: String? = null,
+  ): HttpRequest = jsonRequest("POST", path, body, sessionId, clientKind)
 
   private fun putJson(path: String, body: Any, sessionId: String? = null): HttpRequest =
     jsonRequest("PUT", path, body, sessionId)
@@ -303,7 +310,13 @@ internal class UserRoutesIntegrationTest : BaseHttpIntegrationTest() {
   private fun patchJson(path: String, body: Any, sessionId: String? = null): HttpRequest =
     jsonRequest("PATCH", path, body, sessionId)
 
-  private fun jsonRequest(method: String, path: String, body: Any, sessionId: String?): HttpRequest {
+  private fun jsonRequest(
+    method: String,
+    path: String,
+    body: Any,
+    sessionId: String?,
+    clientKind: String? = null,
+  ): HttpRequest {
     val json = when (body) {
       is String -> body
       else -> jsonMapper.writeValueAsString(body)
@@ -312,6 +325,9 @@ internal class UserRoutesIntegrationTest : BaseHttpIntegrationTest() {
       .uri(uri(path))
       .header("Content-Type", "application/json")
       .apply {
+        if (clientKind != null) {
+          header(CLIENT_KIND_HEADER_NAME, clientKind)
+        }
         if (sessionId != null) {
           header(SID_HEADER_NAME, sessionId)
         }
