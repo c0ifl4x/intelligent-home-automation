@@ -9,9 +9,9 @@ import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
 import pl.miloszgilga.iha.relay.server.http.SID_COOKIE_NAME
 import pl.miloszgilga.iha.relay.server.http.SID_HEADER_NAME
 import pl.miloszgilga.iha.relay.server.http.flattenPayload
+import pl.miloszgilga.iha.relay.server.security.Authenticator
 import pl.miloszgilga.iha.relay.server.security.Permission
 import pl.miloszgilga.iha.relay.server.security.PermissionManager
-import pl.miloszgilga.iha.relay.server.security.SessionAuthenticator
 import java.util.UUID
 import javax.security.auth.login.LoginException
 
@@ -40,7 +40,7 @@ internal fun registerAuthenticatedWebSocket(
   }
 }
 
-internal class WsAuthenticator(private val authenticator: SessionAuthenticator) {
+internal class WsAuthenticator(private val authenticator: Authenticator) {
   fun authenticate(headerToken: String?, cookieToken: String?): UserDetails = authenticator.authenticate(
     headerToken = headerToken,
     cookieToken = cookieToken,

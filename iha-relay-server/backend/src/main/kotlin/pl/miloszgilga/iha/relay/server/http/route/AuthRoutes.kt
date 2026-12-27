@@ -15,6 +15,7 @@ import io.javalin.openapi.OpenApiResponse
 import io.javalin.openapi.OpenApiSecurity
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
 import pl.miloszgilga.iha.relay.server.http.HttpSessionAuth
+import pl.miloszgilga.iha.relay.server.http.ProtectedRoutePattern
 import pl.miloszgilga.iha.relay.server.http.RouteRegistrar
 import pl.miloszgilga.iha.relay.server.http.SID_COOKIE_NAME
 import pl.miloszgilga.iha.relay.server.http.SID_HEADER_NAME
@@ -27,7 +28,7 @@ import pl.miloszgilga.iha.relay.server.http.protectedDelete
 import pl.miloszgilga.iha.relay.server.http.protectedGet
 import pl.miloszgilga.iha.relay.server.http.protectedPost
 import pl.miloszgilga.iha.relay.server.http.requireAuthenticatedUser
-import pl.miloszgilga.iha.relay.server.http.resolveAccessContract
+import pl.miloszgilga.iha.relay.server.http.resolveAccessContractOf
 import pl.miloszgilga.iha.relay.server.http.sessionId
 import pl.miloszgilga.iha.relay.server.http.setSessionCookie
 import pl.miloszgilga.iha.relay.server.http.validate
@@ -260,7 +261,7 @@ internal class AuthRoutes(
         renewTtlSeconds = sessionAuth.sessionTtlSec,
       )
     }
-    val accessContract = resolveAccessContract(user, permissionManager)
+    val accessContract = resolveAccessContractOf<ProtectedRoutePattern, Permission>(user, permissionManager)
     ctx.status(HttpStatus.OK)
     ctx.json(
       CurrentUserResponse(

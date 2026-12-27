@@ -120,10 +120,10 @@ internal class PermissionManager<T>(permissions: Iterable<T>) where T : Enum<T>,
 internal inline fun <reified T> permissionManagerOf(): PermissionManager<T> where T : Enum<T>, T : BitmaskPermission =
   PermissionManager(enumEntries<T>())
 
-internal fun PermissionManager<Permission>.resolveAccessMap(
+internal fun <T> PermissionManager<T>.resolveAccessMap(
   userMask: Long,
   writeImpliesRead: Boolean = true,
-): Map<PermissionResource, ResourceAccessDto> {
+): Map<PermissionResource, ResourceAccessDto> where T : Enum<T>, T : BitmaskPermission {
   val isAdmin = isUserAdmin(userMask)
   return PermissionResource.entries
     .filter { it != PermissionResource.ADMIN }

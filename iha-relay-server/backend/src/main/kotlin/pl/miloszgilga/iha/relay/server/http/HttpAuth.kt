@@ -7,9 +7,9 @@ import pl.miloszgilga.iha.relay.server.http.exception.ApiErrorCode
 import pl.miloszgilga.iha.relay.server.http.exception.ForbiddenApiException
 import pl.miloszgilga.iha.relay.server.http.exception.UnauthorizedApiException
 import pl.miloszgilga.iha.relay.server.orThrow
+import pl.miloszgilga.iha.relay.server.security.Authenticator
 import pl.miloszgilga.iha.relay.server.security.Permission
 import pl.miloszgilga.iha.relay.server.security.PermissionManager
-import pl.miloszgilga.iha.relay.server.security.SessionAuthenticator
 import javax.security.auth.login.LoginException
 
 private val log = KotlinLogging.logger {}
@@ -19,7 +19,7 @@ private const val ATTR_AUTH_USER = "http.authenticated.user"
 private const val ATTR_USER_PERMISSIONS = "http.authenticated.permissions"
 
 internal class HttpSessionAuth(
-  private val authenticator: SessionAuthenticator,
+  private val authenticator: Authenticator,
   private val permissionManager: PermissionManager<Permission>,
   val sessionTtlSec: Long,
 ) {

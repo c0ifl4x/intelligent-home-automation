@@ -6,8 +6,8 @@ import pl.miloszgilga.iha.relay.server.db.core.repository.ActivationTokenReposit
 import pl.miloszgilga.iha.relay.server.db.core.repository.SessionRepository
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserRepository
+import pl.miloszgilga.iha.relay.server.security.Authenticator
 import pl.miloszgilga.iha.relay.server.security.PasswordManager
-import pl.miloszgilga.iha.relay.server.security.SessionAuthenticator
 import pl.miloszgilga.iha.relay.server.security.hashActivationToken
 import pl.miloszgilga.iha.relay.server.security.hashPassword
 import java.time.Instant
@@ -48,7 +48,7 @@ internal class AuthServiceImpl(
   private val userRepository: UserRepository,
   private val sessionRepository: SessionRepository,
   private val activationTokenRepository: ActivationTokenRepository,
-  private val authenticator: SessionAuthenticator,
+  private val authenticator: Authenticator,
   private val transactionRunner: TransactionRunner,
 ) : AuthService {
 

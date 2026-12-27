@@ -15,15 +15,15 @@ internal data class AuthenticatedSession(
   val permissions: List<String>,
 )
 
-internal class SessionAuthenticator(
+internal interface Authenticator {
+  fun authenticate(headerToken: String?, cookieToken: String?, renewTtlSeconds: Long? = null): AuthenticatedSession
+}
+
+internal class SessionAuthenticator<T>(
   private val sessionRepository: SessionRepository,
-  private val permissionManager: PermissionManager<Permission>,
-) {
-  fun authenticate(
-    headerToken: String?,
-    cookieToken: String?,
-    renewTtlSeconds: Long? = null,
-  ): AuthenticatedSession {
+  private val permissionManager: PermissionManager<T>,
+) : Authenticator where T : Enum<T>, T : BitmaskPermission {
+  override fun authenticate(headerToken: String?, cookieToken: String?, renewTtlSeconds: Long?): AuthenticatedSession {
     val sessionToken = resolveToken(headerToken, cookieToken)
       .orThrow { LoginException("No session token found in headers or cookies") }
 
