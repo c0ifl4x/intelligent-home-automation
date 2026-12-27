@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import pl.miloszgilga.iha.relay.server.db.core.repository.InMemoryUserRepository
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
+import pl.miloszgilga.iha.relay.server.db.core.repository.seedUser
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermission

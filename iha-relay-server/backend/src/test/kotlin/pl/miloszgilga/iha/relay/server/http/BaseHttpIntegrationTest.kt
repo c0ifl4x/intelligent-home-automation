@@ -3,13 +3,21 @@ package pl.miloszgilga.iha.relay.server.http
 import io.javalin.apibuilder.EndpointGroup
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
+import pl.miloszgilga.iha.relay.server.db.core.NoopTransactionRunner
+import pl.miloszgilga.iha.relay.server.db.core.TransactionRunner
+import pl.miloszgilga.iha.relay.server.db.core.repository.ActivationTokenRepository
+import pl.miloszgilga.iha.relay.server.db.core.repository.InMemoryActivationTokenRepository
 import pl.miloszgilga.iha.relay.server.db.core.repository.InMemorySessionRepository
 import pl.miloszgilga.iha.relay.server.db.core.repository.InMemoryUserRepository
+import pl.miloszgilga.iha.relay.server.db.core.repository.SessionRepository
+import pl.miloszgilga.iha.relay.server.db.core.repository.UserRepository
 import pl.miloszgilga.iha.relay.server.http.ws.WsAuthenticator
 import pl.miloszgilga.iha.relay.server.http.ws.WsMessageHandler
 import pl.miloszgilga.iha.relay.server.http.ws.WsSessionRegistry
+import pl.miloszgilga.iha.relay.server.security.Authenticator
 import pl.miloszgilga.iha.relay.server.security.PasswordManager
 import pl.miloszgilga.iha.relay.server.security.Permission
+import pl.miloszgilga.iha.relay.server.security.SessionAuthenticator
 import pl.miloszgilga.iha.relay.server.security.permissionManagerOf
 import tools.jackson.databind.json.JsonMapper
 import java.net.ServerSocket
@@ -26,10 +34,12 @@ internal abstract class BaseHttpIntegrationTest {
   protected val permissionManager = permissionManagerOf<Permission>()
   protected val jsonMapper: JsonMapper = JsonMapper.builder().build()
 
-  protected lateinit var userRepository: InMemoryUserRepository
-  protected lateinit var sessionRepository: InMemorySessionRepository
+  protected lateinit var transactionRunner: TransactionRunner
+  protected lateinit var userRepository: UserRepository
+  protected lateinit var sessionRepository: SessionRepository
+  protected lateinit var activationTokenRepository: ActivationTokenRepository
   protected lateinit var passwordManager: PasswordManager
-  protected lateinit var authenticator: SessionAuthenticator
+  protected lateinit var authenticator: Authenticator
   protected lateinit var sessionAuth: HttpSessionAuth
   protected lateinit var wsSessionRegistry: WsSessionRegistry
   protected lateinit var client: HttpClient
@@ -42,8 +52,11 @@ internal abstract class BaseHttpIntegrationTest {
   @BeforeEach
   fun startServer() {
     port = findFreePort()
+
+    transactionRunner = NoopTransactionRunner()
     userRepository = InMemoryUserRepository()
     sessionRepository = InMemorySessionRepository(userRepository)
+    activationTokenRepository = InMemoryActivationTokenRepository()
     passwordManager = PasswordManager(
       userRepository = userRepository,
       persistCredentials = false,

@@ -7,6 +7,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
+import pl.miloszgilga.iha.relay.server.db.core.repository.seedUser
 import pl.miloszgilga.iha.relay.server.http.BaseHttpIntegrationTest
 import pl.miloszgilga.iha.relay.server.http.SID_COOKIE_NAME
 import pl.miloszgilga.iha.relay.server.http.SID_HEADER_NAME
@@ -64,11 +65,35 @@ internal class WebSocketIntegrationTest : BaseHttpIntegrationTest() {
     viewerSessionId = UUID.randomUUID().toString()
     inactiveSessionId = UUID.randomUUID().toString()
     expiredSessionId = UUID.randomUUID().toString()
-
-    sessionRepository.createSession(adminSessionId, 1L, Instant.now().plusSeconds(3600))
-    sessionRepository.createSession(viewerSessionId, 2L, Instant.now().plusSeconds(3600))
-    sessionRepository.createSession(inactiveSessionId, 3L, Instant.now().plusSeconds(3600))
-    sessionRepository.createSession(expiredSessionId, 1L, Instant.now().minusSeconds(60))
+    val now = Instant.now()
+    sessionRepository.createSession(
+      sessionId = adminSessionId,
+      userId = 1L,
+      createdAt = now,
+      expiresAt = now.plusSeconds(3600),
+      userAgent = "ws-test-admin",
+    )
+    sessionRepository.createSession(
+      sessionId = viewerSessionId,
+      userId = 2L,
+      createdAt = now,
+      expiresAt = now.plusSeconds(3600),
+      userAgent = "ws-test-viewer",
+    )
+    sessionRepository.createSession(
+      sessionId = inactiveSessionId,
+      userId = 3L,
+      createdAt = now,
+      expiresAt = now.plusSeconds(3600),
+      userAgent = "ws-test-inactive",
+    )
+    sessionRepository.createSession(
+      sessionId = expiredSessionId,
+      userId = 1L,
+      createdAt = now.minusSeconds(3660),
+      expiresAt = now.minusSeconds(60),
+      userAgent = "ws-test-expired",
+    )
   }
 
   override fun wsMessageHandlers(): Set<WsMessageHandler> = setOf(

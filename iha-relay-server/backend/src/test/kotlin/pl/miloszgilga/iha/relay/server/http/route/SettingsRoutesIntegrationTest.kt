@@ -5,6 +5,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
+import pl.miloszgilga.iha.relay.server.db.core.repository.seedUser
 import pl.miloszgilga.iha.relay.server.http.BaseHttpIntegrationTest
 import pl.miloszgilga.iha.relay.server.http.RouteRegistrar
 import pl.miloszgilga.iha.relay.server.http.SID_HEADER_NAME
@@ -24,7 +25,9 @@ internal class SettingsRoutesIntegrationTest : BaseHttpIntegrationTest() {
       passwordManager = passwordManager,
       userRepository = userRepository,
       sessionRepository = sessionRepository,
+      activationTokenRepository = activationTokenRepository,
       authenticator = authenticator,
+      transactionRunner = transactionRunner,
     )
   }
 
