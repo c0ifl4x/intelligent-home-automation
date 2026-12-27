@@ -134,11 +134,12 @@ fun main() {
         ServerInfoRoutes(),
         AuthRoutes(
           authService = AuthServiceImpl(
-            passwordManager,
-            userRepository,
-            sessionRepository,
-            activationTokenRepository,
-            sessionAuthenticator
+            passwordManager = passwordManager,
+            userRepository = userRepository,
+            sessionRepository = sessionRepository,
+            activationTokenRepository = activationTokenRepository,
+            authenticator = sessionAuthenticator,
+            transactionRunner = corePool,
           ),
           permissionManager = permissionManager,
           sessionAuth = sessionAuth,
@@ -148,7 +149,12 @@ fun main() {
           sessionAuth = sessionAuth,
         ),
         UserRoutes(
-          userService = UserServiceImpl(userRepository, activationTokenRepository, permissionManager),
+          userService = UserServiceImpl(
+            userRepository = userRepository,
+            activationTokenRepository = activationTokenRepository,
+            permissionManager = permissionManager,
+            transactionRunner = corePool,
+          ),
           sessionAuth = sessionAuth,
         ),
         SettingsRoutes(

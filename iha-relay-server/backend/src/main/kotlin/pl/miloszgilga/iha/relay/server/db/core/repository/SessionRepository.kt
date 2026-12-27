@@ -94,7 +94,11 @@ internal interface SessionSqlObject {
 
 internal class JdbiSessionRepository(
   pool: SQLiteConnectionPool,
-) : JdbiRepository<SessionSqlObject>(pool.lazyReadDao(), pool.lazyWriteDao()), SessionRepository {
+) : JdbiRepository<SessionSqlObject>(
+  daoClass = SessionSqlObject::class,
+  readDelegate = pool.lazyReadDao(),
+  writeDelegate = pool.lazyWriteDao(),
+), SessionRepository {
 
   override fun createSession(
     sessionId: String,

@@ -98,7 +98,11 @@ internal interface ActivationTokenSqlObject {
 
 internal class JdbiActivationTokenRepository(
   pool: SQLiteConnectionPool,
-) : JdbiRepository<ActivationTokenSqlObject>(pool.lazyReadDao(), pool.lazyWriteDao()),
+) : JdbiRepository<ActivationTokenSqlObject>(
+  daoClass = ActivationTokenSqlObject::class,
+  readDelegate = pool.lazyReadDao(),
+  writeDelegate = pool.lazyWriteDao(),
+),
   ActivationTokenRepository {
 
   override fun invalidateActiveTokensForUser(userId: Long, nowEpochMilli: Long) {

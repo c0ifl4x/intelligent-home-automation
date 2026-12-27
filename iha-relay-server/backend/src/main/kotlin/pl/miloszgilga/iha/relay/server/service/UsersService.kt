@@ -1,6 +1,7 @@
 package pl.miloszgilga.iha.relay.server.service
 
 import io.github.oshai.kotlinlogging.KotlinLogging
+import pl.miloszgilga.iha.relay.server.db.core.TransactionRunner
 import pl.miloszgilga.iha.relay.server.db.core.repository.ActivationTokenPurpose
 import pl.miloszgilga.iha.relay.server.db.core.repository.ActivationTokenRepository
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
@@ -84,6 +85,7 @@ internal class UserServiceImpl(
   private val userRepository: UserRepository,
   private val activationTokenRepository: ActivationTokenRepository,
   private val permissionManager: PermissionManager<Permission>,
+  private val transactionRunner: TransactionRunner,
   private val activationTtlSeconds: Long = 3600L,
 ) : UserService {
 
@@ -116,25 +118,34 @@ internal class UserServiceImpl(
       throw UserAlreadyExistsException(username)
     }
     val permissionMask = permissionManager.generateMask(normalizedPrivileges)
+    val now = Instant.now()
+    val expiresAt = now.plusSeconds(activationTtlSeconds)
+    val rawToken = generateActivationToken()
+    val tokenHash = hashActivationToken(rawToken)
 
-    val created = userRepository.createUser(
-      username = username,
-      hashedDefaultPassword = pendingActivationPlaceholder(),
-      isActive = isActive,
-      permissionsMask = permissionMask,
-      isSystemAccount = false,
-    )
-    if (!created) {
-      throw ServiceOperationException(reason = "user_create_failed")
+    val details = transactionRunner.inTransaction {
+      val created = userRepository.createUser(
+        username = username,
+        hashedDefaultPassword = pendingActivationPlaceholder(),
+        isActive = isActive,
+        permissionsMask = permissionMask,
+        isSystemAccount = false,
+      )
+      if (!created) {
+        throw ServiceOperationException(reason = "user_create_failed")
+      }
+      val user = userRepository.getUserDetails(username) ?: run {
+        log.error { "Created user lookup failed inside transaction for username=$username" }
+        throw ServiceOperationException(reason = "created_user_lookup_failed")
+      }
+
+      issueActivationTokenTx(user.id, ActivationTokenPurpose.CREATE_ACCOUNT, now, expiresAt, tokenHash)
+      user
     }
-    val details = userRepository.getUserDetails(username)
-      ?: throw ServiceOperationException(reason = "created_user_lookup_failed")
-
-    val activation = issueActivationToken(details.id, ActivationTokenPurpose.CREATE_ACCOUNT)
     return CreatedUserResult(
       user = details,
-      activationToken = activation.token,
-      activationExpiresAt = activation.expiresAt,
+      activationToken = rawToken,
+      activationExpiresAt = expiresAt,
     )
   }
 
@@ -172,14 +183,47 @@ internal class UserServiceImpl(
 
   override fun revokePassword(actorUserId: Long, targetUserId: Long): RevokedPasswordResult {
     val user = requireMutableUser(actorUserId = actorUserId, targetUserId = targetUserId, action = "revoke password")
-    setPendingActivationPassword(userId = user.id, failureReason = "password_revoke_failed")
-    val activation = issueActivationToken(user.id, ActivationTokenPurpose.REVOKE_PASSWORD)
+    val now = Instant.now()
+    val expiresAt = now.plusSeconds(activationTtlSeconds)
+    val rawToken = generateActivationToken()
+    val tokenHash = hashActivationToken(rawToken)
+    transactionRunner.inTransaction {
+      setPendingActivationPassword(userId = user.id, failureReason = "password_revoke_failed")
+      issueActivationTokenTx(
+        userId = user.id,
+        purpose = ActivationTokenPurpose.REVOKE_PASSWORD,
+        now = now,
+        expiresAt = expiresAt,
+        tokenHash = tokenHash,
+      )
+    }
     return RevokedPasswordResult(
       userId = user.id,
       username = user.username,
-      activationToken = activation.token,
-      activationExpiresAt = activation.expiresAt,
+      activationToken = rawToken,
+      activationExpiresAt = expiresAt,
     )
+  }
+
+  private fun issueActivationTokenTx(
+    userId: Long,
+    purpose: ActivationTokenPurpose,
+    now: Instant,
+    expiresAt: Instant,
+    tokenHash: String,
+  ) {
+    activationTokenRepository.invalidateActiveTokensForUser(userId, now.toEpochMilli())
+    val created = activationTokenRepository.createToken(
+      userId = userId,
+      tokenHash = tokenHash,
+      purpose = purpose,
+      expiresAtUtc = expiresAt.toEpochMilli(),
+      createdAtUtc = now.toEpochMilli(),
+    )
+    if (!created) {
+      log.error { "Activation token creation failed for userId=$userId, purpose=$purpose" }
+      throw ServiceOperationException(reason = "activation_token_create_failed")
+    }
   }
 
   private fun requireUserDetails(userId: Long): UserDetails =
@@ -224,26 +268,6 @@ internal class UserServiceImpl(
       )
     }
     .sortedWith(permissionOptionByBit)
-
-  private fun issueActivationToken(userId: Long, purpose: ActivationTokenPurpose): ActivationIssueResult {
-    val now = Instant.now()
-    val expiresAt = now.plusSeconds(activationTtlSeconds)
-    val rawToken = generateActivationToken()
-    val tokenHash = hashActivationToken(rawToken)
-
-    activationTokenRepository.invalidateActiveTokensForUser(userId, now.toEpochMilli())
-    val created = activationTokenRepository.createToken(
-      userId = userId,
-      tokenHash = tokenHash,
-      purpose = purpose,
-      expiresAtUtc = expiresAt.toEpochMilli(),
-      createdAtUtc = now.toEpochMilli(),
-    )
-    if (!created) {
-      throw ServiceOperationException(reason = "activation_token_create_failed")
-    }
-    return ActivationIssueResult(token = rawToken, expiresAt = expiresAt)
-  }
 }
 
 private fun pendingActivationPlaceholder(): String = "!pending-activation:${UUID.randomUUID()}"

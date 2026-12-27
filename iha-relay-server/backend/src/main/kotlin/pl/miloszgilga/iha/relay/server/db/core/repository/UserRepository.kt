@@ -151,7 +151,11 @@ internal interface UserSqlObject {
 
 internal class JdbiUserRepository(
   pool: SQLiteConnectionPool,
-) : JdbiRepository<UserSqlObject>(pool.lazyReadDao(), pool.lazyWriteDao()), UserRepository {
+) : JdbiRepository<UserSqlObject>(
+  daoClass = UserSqlObject::class,
+  readDelegate = pool.lazyReadDao(),
+  writeDelegate = pool.lazyWriteDao(),
+), UserRepository {
 
   override fun getUsers(): List<UserDetails> = queryOrDefault(
     default = emptyList(),

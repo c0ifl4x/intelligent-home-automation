@@ -38,7 +38,11 @@ internal interface PairedDeviceSqlObject {
 
 internal class JdbiPairedDeviceRepository(
   pool: SQLiteConnectionPool,
-) : JdbiRepository<PairedDeviceSqlObject>(pool.lazyReadDao(), pool.lazyWriteDao()), PairedDeviceRepository {
+) : JdbiRepository<PairedDeviceSqlObject>(
+  daoClass = PairedDeviceSqlObject::class,
+  readDelegate = pool.lazyReadDao(),
+  writeDelegate = pool.lazyWriteDao(),
+), PairedDeviceRepository {
 
   override fun saveDeviceSecret(mac: String, secret: ByteArray) {
     val normalizedMac = mac.lowercase()

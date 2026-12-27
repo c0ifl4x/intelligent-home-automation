@@ -2,6 +2,7 @@ package pl.miloszgilga.iha.relay.server.db.core
 
 import com.zaxxer.hikari.HikariConfig
 import io.github.oshai.kotlinlogging.KotlinLogging
+import org.jdbi.v3.core.Handle
 import org.jdbi.v3.core.Jdbi
 import org.sqlite.SQLiteConfig
 import org.sqlite.SQLiteOpenMode
@@ -9,17 +10,50 @@ import pl.miloszgilga.iha.relay.server.db.DbConnectionPool
 
 private val log = KotlinLogging.logger {}
 
+internal object TransactionContext {
+  private val currentHandle = ThreadLocal<Handle?>()
+
+  fun current(): Handle? = currentHandle.get()
+
+  inline fun <T> withHandle(handle: Handle, block: () -> T): T {
+    val previous = currentHandle.get()
+    currentHandle.set(handle)
+    return try {
+      block()
+    } finally {
+      if (previous != null) {
+        currentHandle.set(previous)
+      } else {
+        currentHandle.remove()
+      }
+    }
+  }
+}
+
+internal interface TransactionRunner {
+  fun <T> inTransaction(block: () -> T): T
+}
+
 internal class SQLiteConnectionPool(
   dbPath: String,
   migrationLocation: String,
   private val readPoolSize: Int,
-) : DbConnectionPool(dbPath, migrationLocation) {
+) : DbConnectionPool(dbPath, migrationLocation), TransactionRunner {
 
   lateinit var writeJdbi: Jdbi
     private set
 
   lateinit var readJdbi: Jdbi
     private set
+
+  override fun <T> inTransaction(block: () -> T): T {
+    if (TransactionContext.current() != null) {
+      return block()
+    }
+    return writeJdbi.inTransaction<T, RuntimeException> { handle ->
+      TransactionContext.withHandle(handle, block)
+    }
+  }
 
   override fun init() {
     val writeDataSource = createDataSource(

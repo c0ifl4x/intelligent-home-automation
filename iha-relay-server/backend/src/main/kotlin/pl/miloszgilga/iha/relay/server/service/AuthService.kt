@@ -1,6 +1,7 @@
 package pl.miloszgilga.iha.relay.server.service
 
 import io.github.oshai.kotlinlogging.KotlinLogging
+import pl.miloszgilga.iha.relay.server.db.core.TransactionRunner
 import pl.miloszgilga.iha.relay.server.db.core.repository.ActivationTokenRepository
 import pl.miloszgilga.iha.relay.server.db.core.repository.SessionRepository
 import pl.miloszgilga.iha.relay.server.db.core.repository.UserDetails
@@ -48,6 +49,7 @@ internal class AuthServiceImpl(
   private val sessionRepository: SessionRepository,
   private val activationTokenRepository: ActivationTokenRepository,
   private val authenticator: SessionAuthenticator,
+  private val transactionRunner: TransactionRunner,
 ) : AuthService {
 
   override fun login(username: String, password: String, ttlSeconds: Long, userAgent: String?): Pair<String, Boolean> {
@@ -137,21 +139,24 @@ internal class AuthServiceImpl(
       ?: throw InvalidActivationTokenException()
 
     val user = requireActiveUser(record.userId) { throw InvalidActivationTokenException() }
-    if (!activationTokenRepository.consumeToken(record.id, now.toEpochMilli())) {
-      throw InvalidActivationTokenException()
+    val hashedPassword = newPassword.hashPassword()
+
+    val sessionToken = transactionRunner.inTransaction {
+      if (!activationTokenRepository.consumeToken(record.id, now.toEpochMilli())) {
+        throw InvalidActivationTokenException()
+      }
+      val updated = userRepository.updateUserPasswordById(
+        userId = user.id,
+        newHashedPassword = hashedPassword,
+        defaultPassword = false,
+      )
+      if (!updated) {
+        throw PasswordChangeFailedException()
+      }
+      openSession(userId = user.id, now = now, ttlSeconds = sessionTtlSeconds, userAgent = userAgent)
     }
 
-    val updated = userRepository.updateUserPasswordById(
-      userId = user.id,
-      newHashedPassword = newPassword.hashPassword(),
-      defaultPassword = false,
-    )
-    if (!updated) {
-      throw PasswordChangeFailedException()
-    }
     passwordManager.onPasswordChanged(user.username)
-
-    val sessionToken = openSession(userId = user.id, now = now, ttlSeconds = sessionTtlSeconds, userAgent = userAgent)
     return sessionToken to false
   }
 
