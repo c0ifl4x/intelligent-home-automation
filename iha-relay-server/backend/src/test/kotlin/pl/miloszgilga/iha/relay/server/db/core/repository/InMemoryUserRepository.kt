@@ -9,9 +9,9 @@ internal class InMemoryUserRepository : UserRepository {
   private val doNotCheckFlags = mutableMapOf<Long, Boolean>()
   private var nextId = 1L
 
-  fun seedUser(details: UserDetails, rawPassword: String, hasDefaultPassword: Boolean = false) {
+  internal fun seedUserInternal(details: UserDetails, passwordHash: String, hasDefaultPassword: Boolean) {
     byId[details.id] = details
-    hashes[details.username] = rawPassword.hashPassword()
+    hashes[details.username] = passwordHash
     defaultFlags[details.username] = hasDefaultPassword
     if (details.id >= nextId) {
       nextId = details.id + 1L
@@ -64,6 +64,13 @@ internal class InMemoryUserRepository : UserRepository {
     return true
   }
 
+  override fun updateUserPasswordById(userId: Long, newHashedPassword: String, defaultPassword: Boolean): Boolean {
+    val user = byId[userId] ?: return false
+    hashes[user.username] = newHashedPassword
+    defaultFlags[user.username] = defaultPassword
+    return true
+  }
+
   override fun userHasDefaultPassword(username: String): Boolean? = defaultFlags[username]
 
   override fun mustChangePassword(username: String): Boolean? {
@@ -105,4 +112,18 @@ internal class InMemoryUserRepository : UserRepository {
     val toRemove = byId.values.filter { it.permissionsMask == permissionsMask }.map { it.id }
     toRemove.forEach { deleteUser(it) }
   }
+}
+
+internal fun UserRepository.seedUser(
+  details: UserDetails,
+  rawPassword: String = "",
+  hasDefaultPassword: Boolean = false,
+) {
+  val repo = this as? InMemoryUserRepository
+    ?: error("seedUser requires InMemoryUserRepository, got ${this::class.qualifiedName}")
+  repo.seedUserInternal(
+    details = details,
+    passwordHash = rawPassword.hashPassword(),
+    hasDefaultPassword = hasDefaultPassword,
+  )
 }
