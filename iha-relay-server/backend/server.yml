@@ -24,3 +24,5 @@ http:
     ttlSec: 6000
   newAccountConfig:
     timeToActivateSec: 3600
+  openApi:
+    enabled: true

@@ -129,7 +129,11 @@ private class ConfigValues(resolver: ConfigResolver, defaults: AppConfig = AppCo
   val sessionTtlSec: Long by resolver.property(ConfigKey.HTTP_SESSION_TTL_SEC, defaults.http.session.ttlSec)
   val newAccountTimeToActivateSec: Long by resolver.property(
     ConfigKey.HTTP_NEW_ACCOUNT_CONFIG_TIME_TO_ACTIVATE_SEC,
-    defaults.http.newAccountConfig.timeToActivateSec
+    defaults.http.newAccountConfig.timeToActivateSec,
+  )
+  val openApiEnabled: Boolean by resolver.property(
+    ConfigKey.HTTP_OPEN_API_ENABLED,
+    defaults.http.openApi.enabled,
   )
 
   fun toAppConfig(): AppConfig = AppConfig(
@@ -147,7 +151,8 @@ private class ConfigValues(resolver: ConfigResolver, defaults: AppConfig = AppCo
     http = HttpConfig(
       port = httpPort,
       session = SessionConfig(ttlSec = sessionTtlSec),
-      newAccountConfig = NewAccountConfig(timeToActivateSec = newAccountTimeToActivateSec)
+      newAccountConfig = NewAccountConfig(timeToActivateSec = newAccountTimeToActivateSec),
+      openApi = OpenApiConfig(enabled = openApiEnabled),
     ),
   )
 }

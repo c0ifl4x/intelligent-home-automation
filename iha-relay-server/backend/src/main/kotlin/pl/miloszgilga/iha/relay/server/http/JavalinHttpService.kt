@@ -74,7 +74,7 @@ internal class HttpService(
   private val wsMessageHandlers: Set<WsMessageHandler> = emptySet(),
   private val routes: List<RouteRegistrar> = emptyList(),
   private val spaClasspathDir: String = "webapp",
-  private val enableOpenApi: Boolean = true,
+  private val enableOpenApi: Boolean = false,
   private val objectMapper: ObjectMapper = jacksonObjectMapper(),
 ) : ComponentLifecycle {
 
@@ -88,7 +88,10 @@ internal class HttpService(
       val javalin = Javalin.create { config ->
         configureJsonAndStartup(config)
         if (enableOpenApi) {
+          log.info { "OpenAPI and Swagger are enabled" }
           config.configureOpenApiAndSwagger()
+        } else {
+          log.info { "OpenAPI and Swagger are disabled" }
         }
         configureJetty(config)
         configureStaticFiles(config)

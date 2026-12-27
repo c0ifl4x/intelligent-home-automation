@@ -126,6 +126,7 @@ fun main() {
         DoorbellRingHandler(mqttService, wsSessionRegistry),
         HeartbeatHandler(wsSessionRegistry),
       ),
+      enableOpenApi = config.http.openApi.enabled,
       routes = listOf(
         DashboardRoutes(
           mdnsServiceName = config.mdns.mqtt.name,

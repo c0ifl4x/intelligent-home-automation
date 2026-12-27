@@ -45,10 +45,15 @@ internal data class NewAccountConfig(
   val timeToActivateSec: Long = 3600L,
 )
 
+internal data class OpenApiConfig(
+  val enabled: Boolean = false,
+)
+
 internal data class HttpConfig(
   val port: Int = 8080,
   val session: SessionConfig = SessionConfig(),
   val newAccountConfig: NewAccountConfig = NewAccountConfig(),
+  val openApi: OpenApiConfig = OpenApiConfig(),
 )
 
 internal enum class ConfigKey(val yamlPath: String) {
@@ -68,5 +73,6 @@ internal enum class ConfigKey(val yamlPath: String) {
   HTTP_PORT("http.port"),
   HTTP_SESSION_TTL_SEC("http.session.ttlSec"),
   HTTP_NEW_ACCOUNT_CONFIG_TIME_TO_ACTIVATE_SEC("http.newAccountConfig.timeToActivateSec"),
+  HTTP_OPEN_API_ENABLED("http.openApi.enabled"),
   ;
 }
